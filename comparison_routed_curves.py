@@ -13,13 +13,25 @@ _ARMS = {
     'routed_s_nll': ('S-NLL', '#009E73', '-.'),
     'routed_s_miib': ('S-MIIB', '#882255', ':'),
     'miib_full_query': ('MIIB-full-query', '#5C35A5', (0, (4, 2, 1, 2, 1, 2))),
+    # The fixed decomposition variant of the second arm.  It is drawn with its
+    # own colour and style, so it is never confused with the adaptive arm.
+    'routed_ru_aux_fixed_decomposition': ('R/U + 8 aux, fixed decomposition',
+                                          '#8B4513', (0, (5, 1, 1, 1, 1))),
 }
-_ROUTED_ARMS = tuple(arm for arm in _ARMS if arm != 'miib_full_query')
+# The historic five arm set, and the four routed arms without the independent
+# MIIB arm.  The fixed decomposition variant is not part of either set: it is
+# only compared when the plan names it explicitly.
+_DEFAULT_ARMS = ('routed_ru_nll', 'routed_ru_aux', 'routed_s_nll', 'routed_s_miib',
+                 'miib_full_query')
+_ROUTED_ARMS = tuple(arm for arm in _DEFAULT_ARMS if arm != 'miib_full_query')
 
 
-def summarize_curves(records, epochs, *, include_miib=True):
+def summarize_curves(records, epochs, *, include_miib=True, arms=None):
     """Validate the trajectories and select paired metrics at each extremum."""
-    arms = _ARMS if include_miib else _ROUTED_ARMS
+    if arms is None:
+        arms = _DEFAULT_ARMS if include_miib else _ROUTED_ARMS
+    else:
+        arms = tuple(arms)
     if sorted(r['model_id'] for r in records) != sorted(arms):
         raise ValueError(f'Validation curves require exactly the {len(arms)} planned comparison arms')
     if type(epochs) is not int or epochs < 1:

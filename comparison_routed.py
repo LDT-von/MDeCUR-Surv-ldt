@@ -21,13 +21,29 @@ from parity_checkpoint_controls import INPUT_CONTROL_VERSION
 
 ROUTED_STAGE0 = 'routed_stage0'
 ROUTED_MODELS = ('routed_ru_nll', 'routed_s_nll', 'routed_s_miib', 'routed_ru_aux')
+# The fixed decomposition variant of the second arm.  It is the same routed
+# arm with the adaptive common/private partition replaced by the fixed split:
+# the first ``local_common`` coordinates are common and the rest are private,
+# for every patient and every view.  The donor gate is not computed, so the
+# routing never consults the donor RNA bank.
+ROUTED_FIXED_DECOMPOSITION = 'routed_ru_aux_fixed_decomposition'
+ROUTED_FIXED_MODELS = (ROUTED_FIXED_DECOMPOSITION,)
+# The decomposition policy is a property of the arm, and it is recorded in the
+# plan so a run can never silently train the wrong variant.  Every routed arm
+# that trains the R/U encoder uses the adaptive partition; the fixed variant
+# is the second arm with the partition replaced by the fixed split.
+ARM_DECOMPOSITION = {'routed_ru_nll': 'adaptive', 'routed_ru_aux': 'adaptive',
+                     'routed_s_nll': 'adaptive', 'routed_s_miib': 'adaptive',
+                     ROUTED_FIXED_DECOMPOSITION: 'fixed'}
+DECOMPOSITIONS = ('adaptive', 'fixed')
 ROUTED_SETTINGS = dict(ru_epochs=5, teacher_epochs=5, donors=8, beta=.2, hidden=16,
                        path_views='feature_noise', miib_weights=list(DEFAULT_SYNERGY_WEIGHTS),
                        ru_auxiliary_weights=dict(ROUTED_LOSS_WEIGHTS),
                        selection='prespecified_last',
                        continuation_aux_view_seed='seed * 1000 + ru_warmup_epochs + epoch',
                        scheduler='none; fresh constant-rate AdamW for each training stage',
-                       continuation_patch_policy='fixed evenly spaced evaluation rows for all four arms')
+                       continuation_patch_policy='fixed evenly spaced evaluation rows for all four arms',
+                       decomposition='adaptive')
 PATH_VIEW_NOTE = 'feature_noise perturbs encoded UNI patch features. No image-space D4 views are used.'
 RU_OBJECTIVE_NOTE = ('Shared R/U initialization uses patientwise NLL plus eight auxiliary losses. '
                      'R/U + auxiliary keeps that objective, while R/U NLL uses NLL alone. '
@@ -92,6 +108,18 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
 
     started = time.perf_counter()
     settings, routed = plan['settings'], plan['routed_settings']
+    # The decomposition policy is a plan property and the arm name fixes it.
+    # A mismatch is refused, so a run can never train the adaptive partition
+    # under the name of the fixed variant, or the other way round.
+    expected_decomposition = ARM_DECOMPOSITION.get(arm)
+    if expected_decomposition is None:
+        if arm != ROUTED_STAGE0 and arm != MIIB_MODEL:
+            raise ValueError(f'Unknown routed arm: {arm}')
+        expected_decomposition = routed.get('decomposition', 'adaptive')
+    if routed.get('decomposition', 'adaptive') != expected_decomposition:
+        raise ValueError(f'The plan decomposition {routed.get("decomposition")!r} does not '
+                         f'match the arm {arm!r}, which requires {expected_decomposition!r}')
+    adaptive_partition = expected_decomposition == 'adaptive'
     seed, size, chunk = (settings[k] for k in ('seed', 'patient_batch_size', 'patch_chunk_size'))
     count = 1 if smoke else settings['epochs']
     ru_epochs = 1 if smoke else routed['ru_epochs']
@@ -205,7 +233,8 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
     model_kwargs = dict(path_dim=plan['inputs']['path_dim'], rna_dim=plan['inputs']['rna_dim'],
                         pathway_indices=plan['inputs']['native_model_kwargs']['pathway_indices'],
                         bins=settings['n_bins'], hidden=routed['hidden'], local_dim=8, local_common=4,
-                        pairing_reference_size=len(donor_ids), path_views=routed['path_views'])
+                        pairing_reference_size=len(donor_ids), path_views=routed['path_views'],
+                        adaptive_partition=adaptive_partition)
     student_kwargs = dict(hidden=routed['hidden'], bins=settings['n_bins'], beta=routed['beta'])
     replay = dict(**scaler, architecture='RoutedDenseSurvival', model_kwargs=model_kwargs,
                   student_kwargs=student_kwargs, encoding_batch_size=size, patch_chunk_size=chunk,
@@ -298,8 +327,8 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
 
     after_epoch = observe if curve_mode else None
     train['bags'] = fixed
-    if arm in ('routed_ru_nll', 'routed_ru_aux'):
-        auxiliary = arm == 'routed_ru_aux'
+    if arm in ('routed_ru_nll', 'routed_ru_aux') or arm in ROUTED_FIXED_MODELS:
+        auxiliary = arm in ('routed_ru_aux', ROUTED_FIXED_DECOMPOSITION)
         history, parameters, scalars = fit_baseline(baseline, continuation, train, settings, likelihood,
                                                     auxiliary=auxiliary, epoch_offset=ru_epochs,
                                                     after_epoch=after_epoch)
@@ -349,10 +378,13 @@ def routed_summary(records, epochs):
     from comparison_fold0 import digest, json_hash
 
     curve_mode = any(r.get('routed_validation_curves') for r in records)
-    five_models = (*ROUTED_MODELS, MIIB_MODEL)
+    # The arm set is the one the plan recorded.  A plan with the fixed
+    # decomposition names the fixed variant instead of the adaptive arm, so
+    # the summary never mixes the two conventions.
+    planned = records[0].get('comparison_models')
+    arms = tuple(planned) if planned else (*ROUTED_MODELS, MIIB_MODEL)
     historical_curves = curve_mode and all(r.get('comparison_models') == list(ROUTED_MODELS) for r in records)
     five_arm = not historical_curves and any('comparison_models' in r for r in records)
-    arms = five_models if five_arm else ROUTED_MODELS
     if curve_mode and any(r.get('routed_validation_curves') is not True or
                           r.get('comparison_models') != list(arms) for r in records):
         raise ValueError('All reports must use the same validation-curve plan')
@@ -360,18 +392,22 @@ def routed_summary(records, epochs):
             or (five_arm and any(r.get('comparison_models') != list(arms) for r in records))):
         count = 'five' if five_arm else 'four'
         raise ValueError(f'Routed summary requires exactly the {count} comparison arms')
+    # The routed settings are compared with themselves across the arms of one
+    # fold, because the decomposition policy is a plan property and differs
+    # between the adaptive and the fixed plan.
+    expected_settings = records[0].get('routed_settings')
     if any(r['smoke_only'] or r['test_evaluated'] or r['epochs_completed'] != epochs
-           or r['last_epoch'] != epochs or r.get('selection') != ROUTED_SETTINGS['selection']
-           or r.get('routed_settings') != ROUTED_SETTINGS
+           or r['last_epoch'] != epochs or r.get('selection') != expected_settings['selection']
+           or r.get('routed_settings') != expected_settings
            or type(r.get('optimizer_steps')) is not int or r['optimizer_steps'] < 1 for r in records):
         raise ValueError('Refuse incomplete, smoke, test or differently selected routed runs')
     for key in ('plan_sha256', 'training_sampling_sha256', 'training_schedule_sha256', 'optimizer_steps',
                 'runtime', 'train_fit_ids_sha256', 'donor_ids_sha256', 'batch_sizes'):
         if any(not r.get(key) for r in records) or len({json_hash(r[key]) for r in records}) != 1:
             raise ValueError(f'Comparison arms must share {key}')
-    routed_records = [r for r in records if r['model_id'] in ROUTED_MODELS]
-    if any(r.get('ru_warmup_epochs') != ROUTED_SETTINGS['ru_epochs']
-           or r.get('teacher_epochs') != ROUTED_SETTINGS['teacher_epochs'] for r in routed_records):
+    routed_records = [r for r in records if r['model_id'] in ROUTED_MODELS + ROUTED_FIXED_MODELS]
+    if any(r.get('ru_warmup_epochs') != expected_settings['ru_epochs']
+           or r.get('teacher_epochs') != expected_settings['teacher_epochs'] for r in routed_records):
         raise ValueError('Incomplete routed initialization')
     for key in ('stage0_sha256', 'start_ru_state_sha256', 'teacher', 'ru_warmup_validation'):
         if any(not r.get(key) for r in routed_records) or len({json_hash(r[key]) for r in routed_records}) != 1:
@@ -382,7 +418,8 @@ def routed_summary(records, epochs):
     by_arm = {r['model_id']: r for r in records}
     independent = {}
     if curve_mode:
-        independent['epoch_validation'] = summarize_curves(records, epochs, include_miib=five_arm)
+        independent['epoch_validation'] = summarize_curves(records, epochs, include_miib=five_arm,
+                                                           arms=arms)
     if five_arm:
         miib = by_arm[MIIB_MODEL]
         ssl = miib.get('ssl_pretrain', {})
@@ -395,24 +432,30 @@ def routed_summary(records, epochs):
             dict(model=MIIB_MODEL, reference=arm,
                  delta_Harrell_C=scores['c_index'] - by_arm[arm]['last_validation']['c_index'],
                  delta_validation_nll=scores['validation_nll'] - by_arm[arm]['last_validation']['validation_nll'])
-            for arm in ('routed_ru_aux', 'routed_s_miib')]
+            for arm in ('routed_ru_aux', 'routed_s_miib') if arm in by_arm]
         independent['standalone_miib_note'] = (
             'Shares model-fit patients, fixed patch rows, survival updates and evaluation. Uses all RNA '
             'columns, no R/U checkpoint, and an additional unsupervised MIIB pretraining stage. '
             'These comparisons estimate differences between complete training pipelines.')
-    ru_c = by_arm['routed_ru_nll']['last_validation']['c_index']
-    ru_aux_c = by_arm['routed_ru_aux']['last_validation']['c_index']
-    miib_c = by_arm['routed_s_miib']['last_validation']['c_index']
-    s_nll_c = by_arm['routed_s_nll']['last_validation']['c_index']
-    miib_nll = by_arm['routed_s_miib']['last_validation']['validation_nll']
-    s_nll_nll = by_arm['routed_s_nll']['last_validation']['validation_nll']
+    def value_of(arm, key):
+        report = by_arm.get(arm)
+        if report is None:
+            return None
+        return report['last_validation'][key]
+    ru_c = value_of('routed_ru_nll', 'c_index')
+    ru_aux_c = value_of('routed_ru_aux', 'c_index')
+    miib_c = value_of('routed_s_miib', 'c_index')
+    s_nll_c = value_of('routed_s_nll', 'c_index')
+    miib_nll = value_of('routed_s_miib', 'validation_nll')
+    s_nll_nll = value_of('routed_s_nll', 'validation_nll')
     rows = []
     for arm in arms:
         report = by_arm[arm]
         m = report['last_validation']
         rows.append(dict(model=arm, selection=report['selection'], epoch=epochs, Harrell_C=m['c_index'],
-                         NLL=m['validation_nll'], delta_Harrell_C_vs_RU=m['c_index'] - ru_c,
-                         delta_Harrell_C_vs_RU_aux=m['c_index'] - ru_aux_c,
+                         NLL=m['validation_nll'],
+                         delta_Harrell_C_vs_RU=None if ru_c is None else m['c_index'] - ru_c,
+                         delta_Harrell_C_vs_RU_aux=None if ru_aux_c is None else m['c_index'] - ru_aux_c,
                          optimizer_steps=report['optimizer_steps'], training_objective=report['training_objective'],
                          gradient_parameter_names=report['gradient_parameter_names'],
                          updated_parameter_tensors=report['updated_parameter_tensors'],
@@ -428,31 +471,34 @@ def routed_summary(records, epochs):
                 training_schedule_sha256=first['training_schedule_sha256'],
                 runtime=first['runtime'], patients=first['patients'], train_fit_patients=first['train_fit_patients'],
                 donor_patients=first['donor_patients'], rows=rows, teacher=first['teacher'],
-                ru_warmup_validation=first['ru_warmup_validation'], selection=ROUTED_SETTINGS['selection'],
+                ru_warmup_validation=first['ru_warmup_validation'],
+                selection=expected_settings['selection'],
                 path_view_note=PATH_VIEW_NOTE, ru_objective_note=RU_OBJECTIVE_NOTE,
-                primary_comparison=dict(model='routed_s_miib', reference='routed_ru_aux',
-                                        delta_Harrell_C=miib_c - ru_aux_c,
-                                        delta_validation_nll=miib_nll
-                                        - by_arm['routed_ru_aux']['last_validation']['validation_nll'],
-                                        note='Equal continuation steps. The freezing strategy differs here: '
+                primary_comparison=None if miib_c is None or ru_aux_c is None else dict(
+                    model='routed_s_miib', reference='routed_ru_aux',
+                    delta_Harrell_C=miib_c - ru_aux_c,
+                    delta_validation_nll=miib_nll
+                    - by_arm['routed_ru_aux']['last_validation']['validation_nll'],
+                    note='Equal continuation steps. The freezing strategy differs here: '
                                              'S-MIIB keeps the R/U encoder frozen and learns only the '
                                              'synergy head, whereas routed_ru_aux keeps training the R/U '
                                              'encoder with the eight stage-0 auxiliary losses and the NLL. '
                                              'The teacher adds a shared extra cost that is reported '
                                              'separately and is not part of this difference.'),
-                direct_student_comparison=dict(model='routed_s_miib', reference='routed_s_nll',
-                                               delta_Harrell_C=miib_c - s_nll_c,
-                                               delta_validation_nll=miib_nll - s_nll_nll,
-                                               shared_start='identical frozen R/U checkpoint, identical '
+                direct_student_comparison=None if miib_c is None or s_nll_c is None else dict(
+                    model='routed_s_miib', reference='routed_s_nll',
+                    delta_Harrell_C=miib_c - s_nll_c,
+                    delta_validation_nll=miib_nll - s_nll_nll,
+                    shared_start='identical frozen R/U checkpoint, identical '
                                                             'synergy head architecture and identical '
                                                             'student initialization',
-                                               note='S-MIIB and S-NLL use the same synergy head architecture, '
+                    note='S-MIIB and S-NLL use the same synergy head architecture, '
                                                     'the same student initialization and the same frozen R/U. '
                                                     'S-MIIB adds teacher alignment, HSIC and entropy on top '
                                                     'of the NLL. This direct contrast measures the combined '
                                                     'increment of those three objectives and cannot separate '
                                                     'the contribution of any single one.'),
-                patch_policy=ROUTED_SETTINGS['continuation_patch_policy'],
+                patch_policy=expected_settings['continuation_patch_policy'],
                 scope='Single previously inspected development validation split. '
                       'The comparison estimates the routed training package at matched continuation steps. '
                       'The teacher is a shared additional cost. S-NLL has zero MIIB weights and does not query the teacher. '

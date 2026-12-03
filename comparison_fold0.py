@@ -31,7 +31,9 @@ from cancer_dense_model import (DensePathwaySurvival, DensePathwayConfig, DENSE_
                                 require_full_auxiliary)
 from cancer_rna import fit_rna_scaler, transform_rna
 from cancer_stream_data import load_stream_manifest, stream_cohort_fingerprint
-from comparison_routed import ROUTED_MODELS, ROUTED_STAGE0, ROUTED_SETTINGS, run_routed, routed_summary
+from comparison_routed import (ARM_DECOMPOSITION, DECOMPOSITIONS, ROUTED_FIXED_DECOMPOSITION,
+                                ROUTED_FIXED_MODELS, ROUTED_MODELS, ROUTED_STAGE0, ROUTED_SETTINGS,
+                                run_routed, routed_summary)
 from comparison_routed_curves import write_curve_outputs
 from comparison_miib import MIIB_MODEL, MIIB_SETTINGS
 
@@ -236,7 +238,7 @@ def hash_seed_state():
 
 
 def make_plan(manifest, survival_reference, reference_run, *, routed_validation_curves=False,
-              init_seed=None, epochs=None):
+              init_seed=None, epochs=None, decomposition='adaptive'):
     cohort, reference, edges, report, file_hashes = load_inputs(manifest, survival_reference, reference_run)
     try:
         cancer, fold = cohort_identity(report, cohort)
@@ -255,14 +257,18 @@ def make_plan(manifest, survival_reference, reference_run, *, routed_validation_
             if type(epochs) is not int or epochs < 1:
                 raise ValueError('The epoch budget must be a positive integer')
             settings['epochs'] = int(epochs)
+        if decomposition not in DECOMPOSITIONS:
+            raise ValueError(f'Unknown decomposition policy: {decomposition}')
+        routed_settings = {**ROUTED_SETTINGS, 'decomposition': decomposition}
         return {'protocol': cohort_protocol(report, cohort),
                 'cohort': {'cancer': cancer, 'fold': fold,
                            'reference_split': str((report.get('protocol') or {}).get('split') or '')},
                 'settings': settings,
                 'available_models': list(MODELS),
-                'routed_settings': ROUTED_SETTINGS,
+                'routed_settings': routed_settings,
                 'routed_validation_curves': routed_validation_curves,
-                'routed_models': [*ROUTED_MODELS, MIIB_MODEL],
+                'routed_models': ([*ROUTED_MODELS, MIIB_MODEL] if decomposition == 'adaptive'
+                                  else [ROUTED_FIXED_DECOMPOSITION, MIIB_MODEL]),
                 'miib_settings': MIIB_SETTINGS,
                 'full_model_config': asdict(full_config(report['model_kwargs'])),
                 'unavailable_models': UNAVAILABLE, 'inputs': input_metadata(cohort, reference, edges, report, file_hashes),
@@ -409,12 +415,30 @@ def save_predictions(path, ids, survival):
         writer.writerows([p, float(r), *map(float, s)] for p, r, s in zip(ids, dct_risk(survival), survival))
 
 
+def _plan_decomposition(plan_path):
+    """Read the decomposition policy from a plan without trusting its contents."""
+    try:
+        plan = json.loads(Path(plan_path).read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return (plan.get('routed_settings') or {}).get('decomposition', 'adaptive')
+
+
 def run_model(plan_path, plan_sha256, model_id, out, device='cpu', smoke=False, epochs=None, *,
               stage0=None, stage0_sha256=None):
-    routed = model_id in ROUTED_MODELS + (ROUTED_STAGE0, MIIB_MODEL)
+    routed = model_id in ROUTED_MODELS + ROUTED_FIXED_MODELS + (ROUTED_STAGE0, MIIB_MODEL)
     if model_id not in MODELS and not routed:
         raise ValueError(UNAVAILABLE.get(model_id, 'Unknown model; no implicit substitute'))
-    if model_id in ROUTED_MODELS:
+    # The decomposition policy is a plan property and the arm name fixes it.
+    # The check runs before the stage-0 requirement, so a mismatched plan is
+    # reported as a policy mismatch rather than as a missing checkpoint.
+    expected_decomposition = ARM_DECOMPOSITION.get(model_id)
+    if expected_decomposition is not None:
+        plan_decomposition = _plan_decomposition(plan_path)
+        if plan_decomposition != expected_decomposition:
+            raise ValueError(f'The plan decomposition {plan_decomposition!r} does not '
+                             f'match the arm {model_id!r}, which requires {expected_decomposition!r}')
+    if model_id in ROUTED_MODELS + ROUTED_FIXED_MODELS:
         if not (stage0 and stage0_sha256):
             raise ValueError('A routed arm requires --stage0 and --stage0-sha256')
     elif stage0 is not None or stage0_sha256 is not None:
@@ -434,7 +458,8 @@ def run_model(plan_path, plan_sha256, model_id, out, device='cpu', smoke=False, 
     actual = make_plan(plan['manifest'], plan['survival_reference'], plan['reference_run'],
                        routed_validation_curves=curve_mode,
                        init_seed=plan['settings'].get('init_seed'),
-                       epochs=plan['settings'].get('epochs'))
+                       epochs=plan['settings'].get('epochs'),
+                       decomposition=plan['routed_settings'].get('decomposition', 'adaptive'))
     if actual != plan:
         raise ValueError('Plan no longer matches inputs/source/runtime/sampling settings')
     cohort, reference, edges, original_report, hashes = load_inputs(
@@ -723,7 +748,7 @@ def summarize(run_dirs, out):
            or not isinstance(r.get('settings'), dict)
            or r['settings'].get('loss_version') != DISCRETE_NLL_VERSION for r in records):
         raise ValueError('Refuse missing or different protocol/loss versions; current patientwise V3 reports required')
-    if any(r['model_id'] in ROUTED_MODELS + (MIIB_MODEL,) for r in records):
+    if any(r['model_id'] in ROUTED_MODELS + ROUTED_FIXED_MODELS + (MIIB_MODEL,) for r in records):
         # The routed arms take their epoch budget from the plan, so the
         # summary reads it back from the reports instead of assuming the
         # default.  All records must agree, otherwise they are not one fold.
@@ -799,11 +824,16 @@ def main():
     p.add_argument('--epochs', type=int, default=None,
                    help='Supervised epoch budget recorded in the plan. The runner refuses to '
                         'override it, so the budget is locked here and travels with the plan.')
+    p.add_argument('--decomposition', choices=DECOMPOSITIONS, default='adaptive',
+                   help='Common/private decomposition policy recorded in the plan. "adaptive" '
+                        'lets the partition weights and the donor gate choose the split per '
+                        'patient, "fixed" assigns the first local_common coordinates to the '
+                        'common part for every patient and never consults the donor bank.')
     p.add_argument('--out', required=True)
     p = sub.add_parser('run')
     p.add_argument('--plan', required=True)
     p.add_argument('--plan-sha256', required=True)
-    p.add_argument('--model', choices=MODELS+ROUTED_MODELS+(ROUTED_STAGE0, MIIB_MODEL)+tuple(UNAVAILABLE), default=DEFAULT_MODEL,
+    p.add_argument('--model', choices=MODELS+ROUTED_MODELS+ROUTED_FIXED_MODELS+(ROUTED_STAGE0, MIIB_MODEL)+tuple(UNAVAILABLE), default=DEFAULT_MODEL,
                    help='Full auxiliary+dense model by default; aux-off names are explicit ablations')
     p.add_argument('--out', required=True)
     p.add_argument('--device', default='cpu')
@@ -822,7 +852,8 @@ def main():
         write_new(a.out, make_plan(a.manifest, a.survival_reference, a.reference_run,
                                    routed_validation_curves=a.routed_validation_curves,
                                    init_seed=a.init_seed,
-                                   epochs=a.epochs))
+                                   epochs=a.epochs,
+                                   decomposition=a.decomposition))
     elif a.action == 'run':
         run_model(a.plan, a.plan_sha256, a.model, a.out, a.device, a.smoke, a.epochs,
                   stage0=a.stage0, stage0_sha256=a.stage0_sha256)

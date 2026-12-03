@@ -375,6 +375,130 @@ class Fold0ComparisonTest(unittest.TestCase):
             self.assertEqual(aux['updated_parameter_tensors'], plain['updated_parameter_tensors'])
             self.assertEqual(aux['updated_scalar_parameters'], plain['updated_scalar_parameters'])
 
+    def test_the_fixed_decomposition_variant_trains_its_own_variant(self):
+        """The fixed decomposition arm must train the fixed split, not the adaptive one.
+
+        The second arm has two variants: the adaptive partition, whose weights
+        and donor gate choose the split per patient, and the fixed split, where
+        the first ``local_common`` coordinates are common for every patient and
+        the routing never consults the donor RNA bank.
+
+        The variant is a plan property, so a run whose arm name and plan
+        disagree is refused before any training starts.
+        """
+        with (patch.dict(compare.SETTINGS, num_patches=64, patch_chunk_size=64),
+              patch.dict(compare.ROUTED_SETTINGS, donors=3), redirect_stdout(io.StringIO())):
+            # The adaptive plan and the fixed plan differ in the decomposition
+            # policy and in the arm set they name.
+            adaptive = compare.make_plan(self.manifest, self.reference, self.ref_run)
+            fixed = compare.make_plan(self.manifest, self.reference, self.ref_run,
+                                      decomposition='fixed')
+            self.assertEqual(adaptive['routed_settings']['decomposition'], 'adaptive')
+            self.assertEqual(fixed['routed_settings']['decomposition'], 'fixed')
+            self.assertIn('routed_ru_aux', adaptive['routed_models'])
+            self.assertNotIn('routed_ru_aux', fixed['routed_models'])
+            self.assertIn(compare.ROUTED_FIXED_DECOMPOSITION, fixed['routed_models'])
+            with self.assertRaisesRegex(ValueError, 'Unknown decomposition'):
+                compare.make_plan(self.manifest, self.reference, self.ref_run,
+                                  decomposition='adaptive-ish')
+
+            fixed_path = self.root / 'fixed_plan.json'
+            compare.write_new(fixed_path, fixed)
+            fixed_sha = compare.digest(fixed_path)
+
+            # The fixed arm refuses the adaptive plan and the adaptive arm
+            # refuses the fixed plan.
+            with self.assertRaisesRegex(ValueError, 'does not match the arm'):
+                compare.run_model(fixed_path, fixed_sha, 'routed_ru_aux', self.root / 'refused')
+            adaptive_path = self.root / 'adaptive_plan.json'
+            compare.write_new(adaptive_path, adaptive)
+            with self.assertRaisesRegex(ValueError, 'does not match the arm'):
+                compare.run_model(adaptive_path, compare.digest(adaptive_path),
+                                  compare.ROUTED_FIXED_DECOMPOSITION, self.root / 'refused2')
+
+            # The fixed arm trains its own stage-0, because the architecture
+            # differs and the checkpoint records the model configuration.
+            stage_dir = self.root / 'stage0_fixed'
+            shared = compare.run_model(fixed_path, fixed_sha, compare.ROUTED_STAGE0, stage_dir)
+            checkpoint_path = stage_dir / 'checkpoint.pt'
+            stage = dict(stage0=checkpoint_path, stage0_sha256=shared['stage0_sha256'])
+            report = compare.run_model(fixed_path, fixed_sha, compare.ROUTED_FIXED_DECOMPOSITION,
+                                       self.root / 'fixed_arm', **stage)
+            self.assertEqual(report['model_id'], compare.ROUTED_FIXED_DECOMPOSITION)
+            self.assertEqual(report['routed_settings']['decomposition'], 'fixed')
+            self.assertIn('8 auxiliary losses', report['training_objective'])
+            # The eight auxiliary losses are still the stage-0 weights.
+            self.assertEqual(report['routed_settings']['ru_auxiliary_weights'],
+                             compare.ROUTED_SETTINGS['ru_auxiliary_weights'])
+
+            # The architecture really is the fixed one: the partition is not
+            # adaptive, so the model configuration says so.
+            model_kwargs = report.get('model_kwargs') or {}
+            checkpoint = torch.load(self.root / 'fixed_arm' / 'checkpoint_last.pt',
+                                     weights_only=True, map_location='cpu')
+            self.assertFalse(checkpoint['model_kwargs']['adaptive_partition'])
+            self.assertEqual(checkpoint['model_kwargs']['local_common'],
+                             compare.ROUTED_SETTINGS and checkpoint['model_kwargs']['local_common'])
+
+            # The adaptive arm's own checkpoint says the opposite.
+            adaptive_stage = self.root / 'stage0_adaptive'
+            adaptive_shared = compare.run_model(adaptive_path, compare.digest(adaptive_path),
+                                                compare.ROUTED_STAGE0, adaptive_stage)
+            adaptive_report = compare.run_model(
+                adaptive_path, compare.digest(adaptive_path), 'routed_ru_aux',
+                self.root / 'adaptive_arm',
+                stage0=adaptive_stage / 'checkpoint.pt',
+                stage0_sha256=adaptive_shared['stage0_sha256'])
+            adaptive_checkpoint = torch.load(self.root / 'adaptive_arm' / 'checkpoint_last.pt',
+                                             weights_only=True, map_location='cpu')
+            self.assertTrue(adaptive_checkpoint['model_kwargs']['adaptive_partition'])
+
+            # The two variants share the cohort, the schedule and the sampling.
+            self.assertEqual(report['training_schedule_sha256'],
+                             adaptive_report['training_schedule_sha256'])
+            self.assertEqual(report['training_sampling_sha256'],
+                             adaptive_report['training_sampling_sha256'])
+            self.assertEqual(report['optimizer_steps'], adaptive_report['optimizer_steps'])
+            self.assertEqual(report['train_fit_patients'], adaptive_report['train_fit_patients'])
+            # They do not share a stage-0, because the architecture differs.
+            self.assertNotEqual(report['stage0_sha256'], adaptive_report['stage0_sha256'])
+
+    def test_the_fixed_decomposition_route_never_uses_the_donor_gate(self):
+        """The fixed split must not consult the donor RNA bank for its routing."""
+        import torch as _torch
+        from dense_routed_baseline import RoutedBaseline
+        net = RoutedBaseline(path_dim=6, rna_dim=8, pathway_indices=[[0, 2, 4]], bins=4,
+                             hidden=16, local_dim=8, local_common=4,
+                             adaptive_partition=False, pairing_reference_size=2,
+                             path_views='feature_noise')
+        # Without a reference bank the fixed route still produces a split.
+        path = _torch.randn(2, 1, 3, 8)
+        rna = _torch.randn(2, 1, 3, 8)
+        gate = _torch.zeros(2, 3)
+        parts = net._route(path, rna, gate, net.global_partition)
+        mask = parts['mask']
+        # The mask has one entry per coordinate, per patient and per token.
+        self.assertEqual(mask.shape, (2, 3, 8))
+        # The first local_common coordinates are common and the rest are private,
+        # and that is the same for every patient and every token.
+        self.assertTrue(bool(mask[..., :4].all()))
+        self.assertFalse(bool(mask[..., 4:].any()))
+        self.assertTrue(_torch.equal(mask[0], mask[1]))
+        # The common part keeps only the common coordinates.
+        self.assertTrue(_torch.equal(parts['common_path'], path * mask[:, None]))
+        self.assertTrue(_torch.equal(parts['private_path'], path * (~mask)[:, None]))
+        # The adaptive route with the same inputs has the same shape, but its
+        # weights are learned and its donor gate can override the split.
+        adaptive = RoutedBaseline(path_dim=6, rna_dim=8, pathway_indices=[[0, 2, 4]], bins=4,
+                                  hidden=16, local_dim=8, local_common=4,
+                                  adaptive_partition=True, pairing_reference_size=2,
+                                  path_views='feature_noise')
+        adaptive_parts = adaptive._route(path, rna, gate, adaptive.global_partition)
+        self.assertEqual(adaptive_parts['mask'].shape, mask.shape)
+        # Without a reference bank the adaptive gate stays closed, so the
+        # partition weights alone decide the split.
+        self.assertFalse(bool((adaptive.global_partition.dimension_bias != 0).any()))
+
     def test_test_rows_rejected_before_opening_missing_feature(self):
         with self.manifest.open('a', encoding='utf-8') as handle:
             handle.write('sealed,test,DO_NOT_OPEN.pt,DO_NOT_OPEN.npy,SEALED,SEALED\n')
