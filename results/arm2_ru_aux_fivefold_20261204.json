@@ -1,0 +1,625 @@
+{
+ "date": "2026-12-04",
+ "title": "Arm 2 (routed_ru_aux) BLCA five-fold: adaptive versus fixed decomposition",
+ "arm_numbering": {
+  "arm": 2,
+  "model_id": "routed_ru_aux",
+  "source": "results/all_arms_curves_20261203/all_arms_last_epoch.csv (ARM_STYLE table)",
+  "note": "The other numbering in ARMS4_14_DEPENDENCY_FACTS_20261203.md calls routed_s_nll the second arm. That arm was NOT run in this batch and the two conventions were not mixed."
+ },
+ "variants": {
+  "adaptive": {
+   "model_id": "routed_ru_aux",
+   "partition": "AdaptiveDimensionPartition, per patient and per view",
+   "donor_gate": "excess_gate plus the donor RNA bank"
+  },
+  "fixed": {
+   "model_id": "routed_ru_aux_fixed_decomposition",
+   "partition": "the first local_common=4 coordinates are common, the rest private",
+   "donor_gate": "not used; the routing never consults the donor RNA bank"
+  }
+ },
+ "shared_between_variants": [
+  "cohort",
+  "fold split",
+  "train fitted bin edges",
+  "donor reservation (8 patients)",
+  "batch schedule",
+  "patch sampling (fixed evenly spaced 4096 rows)",
+  "optimizer (AdamW lr=5e-4 wd=5e-4)",
+  "evaluation code"
+ ],
+ "not_shared": "The two variants have different architectures, so they cannot share a stage-0 checkpoint. Each variant has its own plan and its own stage-0.",
+ "selection": "prespecified_last (epoch 35), not the best looking epoch",
+ "aggregation": "Fold level values are averaged with equal weight per fold; patients are never pooled. The reported sd is the dispersion across folds, not a standard error.",
+ "folds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "per_fold": {
+  "0": {
+   "routed_ru_aux": {
+    "model_id": "routed_ru_aux",
+    "decomposition": "adaptive",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6743264659270999,
+    "last_NLL": 2.087476968765259,
+    "last_IPCW_C": 0.5065568125851923,
+    "last_IBS": 0.20174768707256996,
+    "last_AUC": 0.6643105901748086,
+    "comparable_pairs": 1261,
+    "best_Harrell_C": 0.6901743264659271,
+    "best_Harrell_C_epoch": 32,
+    "best_Harrell_C_epoch_NLL": 1.9178298711776733,
+    "best_NLL": 0.8630053997039795,
+    "best_NLL_epoch": 4,
+    "best_NLL_epoch_Harrell_C": 0.5792393026941363,
+    "optimizer_steps": 490,
+    "train_fit_patients": 295,
+    "donor_patients": 8,
+    "training_schedule_sha256": "50b09ed52f4e82c91d0fdf921a666279c803c407eb49920e36f4b149027992dc",
+    "training_sampling_sha256": "38b23b5686e4830fe5321dd0e43619b0432fd4a2b5a7bfffba2fa54cdb090fd1",
+    "stage0_sha256": "2be85254aae30b95b3fc8a2fcc5c37529f5555a4ad1fb359e10711b8368b9821",
+    "plan_sha256": "d2062c62cba48a9ef54e6b52601a3f914baec44737133580319bc4f8a2d189ed",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 9059.265553249
+   },
+   "routed_ru_aux_fixed_decomposition": {
+    "model_id": "routed_ru_aux_fixed_decomposition",
+    "decomposition": "fixed",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.5530903328050714,
+    "last_NLL": 2.4598686695098877,
+    "last_IPCW_C": 0.45671456662608406,
+    "last_IBS": 0.23271246741587961,
+    "last_AUC": 0.6169611716348279,
+    "comparable_pairs": 1261,
+    "best_Harrell_C": 0.6608557844690967,
+    "best_Harrell_C_epoch": 10,
+    "best_Harrell_C_epoch_NLL": 0.902164101600647,
+    "best_NLL": 0.850029468536377,
+    "best_NLL_epoch": 4,
+    "best_NLL_epoch_Harrell_C": 0.6164817749603804,
+    "optimizer_steps": 490,
+    "train_fit_patients": 295,
+    "donor_patients": 8,
+    "training_schedule_sha256": "50b09ed52f4e82c91d0fdf921a666279c803c407eb49920e36f4b149027992dc",
+    "training_sampling_sha256": "38b23b5686e4830fe5321dd0e43619b0432fd4a2b5a7bfffba2fa54cdb090fd1",
+    "stage0_sha256": "c919b7f7503ed5b07f426f967720644d2d1b5bb30ad6fc19defb2f8f5d1ea442",
+    "plan_sha256": "026740dd5c3a8f747bad162727fdb1013b35156d9f60f686d6b6548bdcfe5893",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 8903.114885105999
+   }
+  },
+  "1": {
+   "routed_ru_aux": {
+    "model_id": "routed_ru_aux",
+    "decomposition": "adaptive",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6150592216582065,
+    "last_NLL": 2.378824472427368,
+    "last_IPCW_C": 0.6178522902726699,
+    "last_IBS": 0.2759316419168617,
+    "last_AUC": 0.6721596162009943,
+    "comparable_pairs": 1181,
+    "best_Harrell_C": 0.637901861252115,
+    "best_Harrell_C_epoch": 18,
+    "best_Harrell_C_epoch_NLL": 1.3829081058502197,
+    "best_NLL": 0.8798350095748901,
+    "best_NLL_epoch": 2,
+    "best_NLL_epoch_Harrell_C": 0.5549915397631133,
+    "optimizer_steps": 525,
+    "train_fit_patients": 297,
+    "donor_patients": 8,
+    "training_schedule_sha256": "25c65451b771f94abb381ca50a3f6721b3396f862efa4abe4ea898abbe887b44",
+    "training_sampling_sha256": "2b555a7687802d98b77f435e9ff9881bd935330f66ca501617b4a226e867cbad",
+    "stage0_sha256": "44b1e83df7e6e16ae3c05e32341934a99ac5bf35843b2b8cd7ee514d05508823",
+    "plan_sha256": "e543bc9c3ee6ed43400c01429e93369bec5f3cb03bc2c4cdbf1b1e86ec056232",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11880.082063784004
+   },
+   "routed_ru_aux_fixed_decomposition": {
+    "model_id": "routed_ru_aux_fixed_decomposition",
+    "decomposition": "fixed",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6192893401015228,
+    "last_NLL": 2.413999557495117,
+    "last_IPCW_C": 0.6086050936212013,
+    "last_IBS": 0.23242955691176806,
+    "last_AUC": 0.6973208064020665,
+    "comparable_pairs": 1181,
+    "best_Harrell_C": 0.6708967851099831,
+    "best_Harrell_C_epoch": 5,
+    "best_Harrell_C_epoch_NLL": 0.8584206104278564,
+    "best_NLL": 0.8584206104278564,
+    "best_NLL_epoch": 5,
+    "best_NLL_epoch_Harrell_C": 0.6708967851099831,
+    "optimizer_steps": 525,
+    "train_fit_patients": 297,
+    "donor_patients": 8,
+    "training_schedule_sha256": "25c65451b771f94abb381ca50a3f6721b3396f862efa4abe4ea898abbe887b44",
+    "training_sampling_sha256": "2b555a7687802d98b77f435e9ff9881bd935330f66ca501617b4a226e867cbad",
+    "stage0_sha256": "fdba2869d79d8563232ff1ae66dc358d3dd087bbf7035aec87a4fb4c7237b1ca",
+    "plan_sha256": "8f1329e8e4389f0ea2ea66fa937bc6762b08d00ea0e619043e2e082d1dd3d93c",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11588.932721300996
+   }
+  },
+  "2": {
+   "routed_ru_aux": {
+    "model_id": "routed_ru_aux",
+    "decomposition": "adaptive",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6693354683746997,
+    "last_NLL": 1.8163102865219116,
+    "last_IPCW_C": 0.6719712236965364,
+    "last_IBS": 0.17941639678474997,
+    "last_AUC": 0.8412173700593988,
+    "comparable_pairs": 1249,
+    "best_Harrell_C": 0.6941553242594075,
+    "best_Harrell_C_epoch": 16,
+    "best_Harrell_C_epoch_NLL": 0.9738900065422058,
+    "best_NLL": 0.8418036103248596,
+    "best_NLL_epoch": 5,
+    "best_NLL_epoch_Harrell_C": 0.6869495596477182,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "631eea993a48468e29cf58ca6b8015cb1ec6252f569013daba44a41fb0258375",
+    "stage0_sha256": "ef7951a5700094378f83618b0f00f05dc6eed203fe99af12db0bbd3e3e81cd92",
+    "plan_sha256": "bb57f54f82954daec2dfde4ae623ae1f1e70c5b7e13f10bb1dd46e4fa93afdc6",
+    "runtime": {
+     "device": "cuda:1",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11830.647345873003
+   },
+   "routed_ru_aux_fixed_decomposition": {
+    "model_id": "routed_ru_aux_fixed_decomposition",
+    "decomposition": "fixed",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6645316253002402,
+    "last_NLL": 1.9433830976486206,
+    "last_IPCW_C": 0.6696930844470311,
+    "last_IBS": 0.2602002545791527,
+    "last_AUC": 0.8691390595017064,
+    "comparable_pairs": 1249,
+    "best_Harrell_C": 0.7157726180944756,
+    "best_Harrell_C_epoch": 20,
+    "best_Harrell_C_epoch_NLL": 1.1466984748840332,
+    "best_NLL": 0.8344753384590149,
+    "best_NLL_epoch": 8,
+    "best_NLL_epoch_Harrell_C": 0.6941553242594075,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "631eea993a48468e29cf58ca6b8015cb1ec6252f569013daba44a41fb0258375",
+    "stage0_sha256": "569cd61488aa03bc20de8c65be287b02b22eac77ad6d730e5b8be12221d51dc1",
+    "plan_sha256": "414acacc7c8119719e75908a307e57692a6ae0d587d91e3c4139a1a3ff19de9d",
+    "runtime": {
+     "device": "cuda:1",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11559.821764339002
+   }
+  },
+  "3": {
+   "routed_ru_aux": {
+    "model_id": "routed_ru_aux",
+    "decomposition": "adaptive",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6830601092896175,
+    "last_NLL": 1.417278528213501,
+    "last_IPCW_C": 0.6355651279742603,
+    "last_IBS": 0.27048352420219063,
+    "last_AUC": 0.3153984137959869,
+    "comparable_pairs": 915,
+    "best_Harrell_C": 0.726775956284153,
+    "best_Harrell_C_epoch": 9,
+    "best_Harrell_C_epoch_NLL": 0.7035431861877441,
+    "best_NLL": 0.6827489733695984,
+    "best_NLL_epoch": 8,
+    "best_NLL_epoch_Harrell_C": 0.6994535519125683,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "e4b4c11eb13c9f714ac57ce9852eef16a1031f82c478895b11fcb760b0a88e80",
+    "stage0_sha256": "20df5807eea904ee59c436852e764ac971d565474d27093175cf48c7c2d6ed67",
+    "plan_sha256": "4c4864bb7e366c909b73fecbfe84a737cc6182c2f0d5612896d541cccb6158b5",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11688.876537052001
+   },
+   "routed_ru_aux_fixed_decomposition": {
+    "model_id": "routed_ru_aux_fixed_decomposition",
+    "decomposition": "fixed",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6284153005464481,
+    "last_NLL": 1.7742078304290771,
+    "last_IPCW_C": 0.557399199422487,
+    "last_IBS": 0.27985304963906754,
+    "last_AUC": 0.2546366278997945,
+    "comparable_pairs": 915,
+    "best_Harrell_C": 0.6994535519125683,
+    "best_Harrell_C_epoch": 9,
+    "best_Harrell_C_epoch_NLL": 0.7002341747283936,
+    "best_NLL": 0.6867383718490601,
+    "best_NLL_epoch": 8,
+    "best_NLL_epoch_Harrell_C": 0.6612021857923497,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "e4b4c11eb13c9f714ac57ce9852eef16a1031f82c478895b11fcb760b0a88e80",
+    "stage0_sha256": "472be118f122af3daaf889e5f0ee61d2ca135d3e968d555553f1d94d0a21e02a",
+    "plan_sha256": "10da61a4b640e73bdcb2a6ee979cede94eef2a5e1a81ffa8147183cce44992b8",
+    "runtime": {
+     "device": "cuda:0",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11385.774840653
+   }
+  },
+  "4": {
+   "routed_ru_aux": {
+    "model_id": "routed_ru_aux",
+    "decomposition": "adaptive",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.7259786476868327,
+    "last_NLL": 1.7627846002578735,
+    "last_IPCW_C": 0.7100901338595167,
+    "last_IBS": 0.16505581733440639,
+    "last_AUC": 0.6511673007687852,
+    "comparable_pairs": 1123,
+    "best_Harrell_C": 0.755338078291815,
+    "best_Harrell_C_epoch": 19,
+    "best_Harrell_C_epoch_NLL": 1.2056996822357178,
+    "best_NLL": 0.7750495076179504,
+    "best_NLL_epoch": 10,
+    "best_NLL_epoch_Harrell_C": 0.6983985765124555,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "b16e29f83e88bc884c3de2b57a1625124210d0089f01d7c7f96829bc82bf55ef",
+    "stage0_sha256": "19c883f570eb2c14db616cfb3d406183265fdf5f08b7c2f79d1c3a24b8e785f7",
+    "plan_sha256": "e04416196a6478489850a190983aeffddc4e17bcbc3b394197d313162cec8976",
+    "runtime": {
+     "device": "cuda:1",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11634.892643881998
+   },
+   "routed_ru_aux_fixed_decomposition": {
+    "model_id": "routed_ru_aux_fixed_decomposition",
+    "decomposition": "fixed",
+    "epochs_completed": 35,
+    "selection": "prespecified_last",
+    "last_epoch": 35,
+    "last_Harrell_C": 0.6601423487544484,
+    "last_NLL": 1.8870235681533813,
+    "last_IPCW_C": 0.6568238776530023,
+    "last_IBS": 0.21054583699923823,
+    "last_AUC": 0.4609807839493729,
+    "comparable_pairs": 1123,
+    "best_Harrell_C": 0.7241992882562278,
+    "best_Harrell_C_epoch": 13,
+    "best_Harrell_C_epoch_NLL": 0.7875429391860962,
+    "best_NLL": 0.7585712671279907,
+    "best_NLL_epoch": 9,
+    "best_NLL_epoch_Harrell_C": 0.7001779359430605,
+    "optimizer_steps": 490,
+    "train_fit_patients": 296,
+    "donor_patients": 8,
+    "training_schedule_sha256": "28655600dd891624e916a018e491d56c565152766e2705322783ccde90636aca",
+    "training_sampling_sha256": "b16e29f83e88bc884c3de2b57a1625124210d0089f01d7c7f96829bc82bf55ef",
+    "stage0_sha256": "d63d802d0fa872153651ad442eb58c60b0dc4acb684dbff1100aa127bd4e209f",
+    "plan_sha256": "3415567862ee76e3983078658e53bae7bdaa5142529c9160f3dc60563cff398f",
+    "runtime": {
+     "device": "cuda:1",
+     "cuda_name": "NVIDIA GeForce RTX 5090",
+     "cublas_workspace_config": ":4096:8",
+     "deterministic_algorithms": "strict",
+     "tf32": false
+    },
+    "test_evaluated": false,
+    "smoke_only": false,
+    "wall_seconds": 11429.093751395005
+   }
+  }
+ },
+ "variants_summary": {
+  "routed_ru_aux": {
+   "last_Harrell_C": {
+    "mean": 0.6735519825872912,
+    "sd": 0.039619255370661195,
+    "values": [
+     0.6743264659270999,
+     0.6150592216582065,
+     0.6693354683746997,
+     0.6830601092896175,
+     0.7259786476868327
+    ]
+   },
+   "last_NLL": {
+    "mean": 1.8925349712371826,
+    "sd": 0.3615915891350242,
+    "values": [
+     2.087476968765259,
+     2.378824472427368,
+     1.8163102865219116,
+     1.417278528213501,
+     1.7627846002578735
+    ]
+   },
+   "best_Harrell_C": {
+    "mean": 0.7008691093106835,
+    "sd": 0.04405213082205775,
+    "values": [
+     0.6901743264659271,
+     0.637901861252115,
+     0.6941553242594075,
+     0.726775956284153,
+     0.755338078291815
+    ]
+   },
+   "best_NLL": {
+    "mean": 0.8084885001182556,
+    "sd": 0.08077887738538995,
+    "values": [
+     0.8630053997039795,
+     0.8798350095748901,
+     0.8418036103248596,
+     0.6827489733695984,
+     0.7750495076179504
+    ]
+   },
+   "best_Harrell_C_epochs": [
+    32,
+    18,
+    16,
+    9,
+    19
+   ],
+   "best_NLL_epochs": [
+    4,
+    2,
+    5,
+    8,
+    10
+   ]
+  },
+  "routed_ru_aux_fixed_decomposition": {
+   "last_Harrell_C": {
+    "mean": 0.6250937895015463,
+    "sd": 0.04475758662754538,
+    "values": [
+     0.5530903328050714,
+     0.6192893401015228,
+     0.6645316253002402,
+     0.6284153005464481,
+     0.6601423487544484
+    ]
+   },
+   "last_NLL": {
+    "mean": 2.095696544647217,
+    "sd": 0.3178194987489231,
+    "values": [
+     2.4598686695098877,
+     2.413999557495117,
+     1.9433830976486206,
+     1.7742078304290771,
+     1.8870235681533813
+    ]
+   },
+   "best_Harrell_C": {
+    "mean": 0.6942356055684703,
+    "sd": 0.02760346513495862,
+    "values": [
+     0.6608557844690967,
+     0.6708967851099831,
+     0.7157726180944756,
+     0.6994535519125683,
+     0.7241992882562278
+    ]
+   },
+   "best_NLL": {
+    "mean": 0.7976470112800598,
+    "sd": 0.07352094590295441,
+    "values": [
+     0.850029468536377,
+     0.8584206104278564,
+     0.8344753384590149,
+     0.6867383718490601,
+     0.7585712671279907
+    ]
+   },
+   "best_Harrell_C_epochs": [
+    10,
+    5,
+    20,
+    9,
+    13
+   ],
+   "best_NLL_epochs": [
+    4,
+    5,
+    8,
+    8,
+    9
+   ]
+  }
+ },
+ "paired_decomposition_difference_fixed_minus_adaptive": {
+  "folds_paired": 5,
+  "Harrell_C": {
+   "mean": -0.04845819308574506,
+   "sd": 0.050790407014331476,
+   "values": [
+    -0.12123613312202852,
+    0.004230118443316333,
+    -0.0048038430744594685,
+    -0.05464480874316935,
+    -0.0658362989323843
+   ],
+   "folds_where_fixed_is_lower": 4
+  },
+  "NLL": {
+   "mean": 0.20316157341003419,
+   "sd": 0.15208639657467765,
+   "values": [
+    0.3723917007446289,
+    0.03517508506774902,
+    0.12707281112670898,
+    0.35692930221557617,
+    0.12423896789550781
+   ],
+   "folds_where_fixed_is_lower": 0
+  },
+  "best_Harrell_C": {
+   "mean": -0.006633503742213253,
+   "sd": 0.03127167433954042,
+   "values": [
+    -0.029318541996830483,
+    0.032994923857868064,
+    0.021617293835068052,
+    -0.02732240437158473,
+    -0.03113879003558717
+   ]
+  },
+  "best_NLL": {
+   "mean": -0.0108414888381958,
+   "sd": 0.009752091541867134,
+   "values": [
+    -0.012975931167602539,
+    -0.02141439914703369,
+    -0.0073282718658447266,
+    0.00398939847946167,
+    -0.016478240489959717
+   ]
+  }
+ },
+ "verification": {
+  "script": "scripts/audit_multicancer_arm2.py",
+  "result": "all checks passed",
+  "checks": [
+   "routed_settings.decomposition is adaptive / fixed per variant",
+   "stage-0 checkpoint model_kwargs.adaptive_partition is True / False per variant",
+   "training_schedule_sha256, training_sampling_sha256, optimizer_steps, train_fit_patients, donor_patients, protocol, settings and batch_sizes are identical inside every fold",
+   "the two stage-0 SHA256 differ inside every fold",
+   "runtime.deterministic_algorithms is strict",
+   "runtime.tf32 is False",
+   "runtime.cublas_workspace_config is :4096:8",
+   "epochs_completed is 35",
+   "selection is prespecified_last",
+   "the outer test was never evaluated"
+  ]
+ },
+ "caveats": [
+  "Single cancer (BLCA), five folds, one development validation cohort per fold. The fold average is an equal weight fold average and patients are never merged, so a fold with a larger validation cohort does not receive more weight.",
+  "The selection rule is prespecified_last (epoch 35), not the best looking epoch. The highest C and the lowest NLL are listed separately with the paired metric of that epoch.",
+  "These are development validation C-index values, not an independent outer test. The resolution is 1 over the number of comparable pairs. The validation patients take part in the protocol judgement repeatedly, so this is not an independent test estimate.",
+  "An arm difference below 0.12 cannot be decided on a single fold or even on five folds.",
+  "RNA input side leak: the RNA matrix was z-scored upstream over the whole matrix, so the validation fold contributes to the input statistics. This is an input side transduction leak, not a label leak; both variants share the same input, so it does not affect the paired difference.",
+  "The pathology input is a single view of the cached UNI v1 features, not a dual view of two different image transformations. feature_noise perturbs the encoded UNI patch features, not the image space, so it cannot be claimed as image augmentation.",
+  "This batch changed no training implementation, no loss coefficient and no protocol constant. It only added one declarable variant.",
+  "Strict determinism: use_deterministic_algorithms(True, warn_only=False), TF32 off, PYTHONHASHSEED=0, CUBLAS_WORKSPACE_CONFIG=:4096:8.",
+  "Do not compare these numbers side by side with the historical archived arm 2 number (BLCA fold0, 30 epochs, C=0.6711568938193344). That one was produced with legacy attention and permissive determinism, while this batch is 35 epochs under strict determinism. This batch uses dense_transformer.TokenTransformer (nn.TransformerEncoderLayer), not the ExplicitMultiheadAttention in comparison_miib.py, which is used only by the MIIB arm. The difference may come from the epoch budget (30 to 35), the determinism regime and the initialization and schedule, so it cannot be attributed to a single factor.",
+  "No conclusion is announced about the adaptive decomposition being better or worse. Only the numbers and their distribution are given."
+ ],
+ "artifacts": {
+  "run_root": "/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD",
+  "summary_csv": "/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD/summary.csv",
+  "summary_curves_csv": "/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD/summary_curves.csv",
+  "summary_summary_json": "/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD/summary.summary.json",
+  "report_md": "ARM2_RU_AUX_FIVEFOLD_RESULTS_20261204.md"
+ },
+ "runtime_environment": {
+  "interpreter": "/data1/venv_cu128/bin/python",
+  "gpu": "NVIDIA GeForce RTX 5090 (sm_120)",
+  "note": "The measured bottleneck is the serial CPU side of the run, not GPU compute and not disk bandwidth: one training process used 93.8% of a single CPU core while the GPU was at 17% and disk reads were 0 MiB/s. The five folds were therefore spread over the two GPUs. The plan does not record the device and the folds share no state, and every per fold fingerprint check passed, so the parallelism did not change the numerical protocol."
+ }
+}
