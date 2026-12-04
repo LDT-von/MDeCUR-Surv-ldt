@@ -16,13 +16,13 @@
 | 说明与 Git 配置 | `README.md`、`ROUTED_FOLD0_RUNBOOK.md`、`AGENTS.md`、`.gitignore`、`.gitattributes` |
 | 本地测试 | `test_cancer_metrics.py`、`test_cancer_parity_audit.py`、`test_cancer_parity_bag.py`、`test_cancer_parity.py`、`test_comparison_fold0.py`、`test_dense_routed_baseline.py`、`test_discrete_nll_patientwise.py` |
 
-服务器采用精简版时，从 `research/explicit-adaptive-dense-decoupling` 建立独立工作区。旧版的训练入口仍引用历史模块，第 1 节的文件表仅适用于精简版。
+服务器唯一的日常源码目录为 `/data1/MDeCUR-Surv-ldt-1`。在这个仓库本体检出 `research/explicit-adaptive-dense-decoupling`，共享 Git 对象、分支及配置继续保存在原有 `.git` 中。
 
 本地的 `tmp/blca_routed_local_20261130/` 包含既有输入及历史试验。随本地存档一起保留。架构图保留 `architecture_zh.svg`、`architecture_zh.pdf`、`architecture_zh.png`，分别用于修改、排版和预览。
 
 ## 二、五折实验源码和结果
 
-请按整棵源码树保留实验分支 `feature/arm2-fixed-decomposition`。已核对 `3530594` 与原报告版本 `db05d1e` 的 Git 文件树相同。服务器已有实验工作树为 `/data1/MDeCUR-Surv-ldt-1-arm2fixed`。并行脚本使用该绝对路径，历史计划也可能校验源码与输入路径，保留原工作树和所关联的 Git 元数据。
+在同一仓库的 Git 历史中保留实验分支 `feature/arm2-fixed-decomposition` 和完整的 `3530594` 源码树，其 Git 文件树与原报告版本 `db05d1e` 相同。`/data1/MDeCUR-Surv-ldt-1-arm2fixed` 是历史运行路径，旧并行脚本写死了这个路径。以后需要复跑时，按需临时检出 `3530594`，从实际检出目录调用 `scripts/run_multicancer_fivefold_arm2.sh`，按原协议为新的运行目录生成计划。
 
 - **复现已报告的 BLCA 五折和固定解耦消融**。使用 `feature/arm2-fixed-decomposition` 的 `3530594` 源码树。精简版的 `comparison_fold0.py run` 只提供 `routed_stage0` 和 `routed_ru_aux`。底层仍能用 `adaptive_partition=False` 将前 `local_common` 个坐标划为共有。历史 `routed_ru_aux_fixed_decomposition` 的计划和训练入口在实验分支，两种设置各用自己的计划和预热检查点。
 - **复跑阻断 token 间信息交换的旧对照**。使用包含 `TokenTransformer(contextual=False)` 和对应消融脚本的历史源码树。`3530594` 保留了 `dense_transformer.py` 和 `scripts/check_dense_transformer_ablation.py`，后者提供合成对照。精简版的 Transformer 固定采用历史主方法的上下文注意力路径。
@@ -55,8 +55,8 @@
 
 ## 四、服务器整理与验收
 
-1. 先记录实际工作树路径、当前分支、完整提交 SHA 和 `git status --short`。标出精简版是否已经部署。检查各折计划引用的文件是否存在，包括清单里指向工作树外的输入。
+1. 在 `/data1/MDeCUR-Surv-ldt-1` 查看 `git worktree list`，核对主目录和两个旧链接工作树干净且无任务使用。先将旧 `-research` 工作树切到同一提交的分离 HEAD，释放研究分支，再在主目录切到 `research/explicit-adaptive-dense-decoupling` 并快进到远端发布版本。
 2. 对计划、检查点和结果登记路径、大小与 SHA-256。确认两种设置各有 5 份续训报告和对应预热权重，三份汇总和 7 张曲线齐全。缺项按路径列出，保留已有产物。
-3. 其余旧方法、已结束的探索脚本和重复日志，可在确认它们没有被保留版本的入口或计划引用后移到归档。历史实验工作树内的源码仍按第 2 节整树保留。
+3. 主目录验收通过后，对没有未提交、未跟踪或忽略文件的旧 `-research` 和 `-arm2fixed` 链接工作树执行普通的 `git worktree remove`，保留两条分支及共享 `.git`。归档核验时可用固定提交 `3530594` 直接检查 Git 树中的历史源码。
 4. 精简版就绪后检查 `python -B comparison_fold0.py run --help`，运行编号应为 `routed_stage0` 和 `routed_ru_aux`。需要复跑时，在目标环境按运行说明重新生成计划。原五折计划随历史结果归档。
 5. 回传实际保留和归档的路径、分支 SHA、五折产物件数与缺项。整理阶段以文件登记和本地检查为主。
