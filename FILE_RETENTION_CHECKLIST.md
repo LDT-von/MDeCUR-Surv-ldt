@@ -27,7 +27,7 @@
 - **复现已报告的 BLCA 五折和固定解耦消融**。使用 `feature/arm2-fixed-decomposition` 的 `3530594` 源码树。精简版的 `comparison_fold0.py run` 只提供 `routed_stage0` 和 `routed_ru_aux`。底层仍能用 `adaptive_partition=False` 将前 `local_common` 个坐标划为共有。历史 `routed_ru_aux_fixed_decomposition` 的计划和训练入口在实验分支，两种设置各用自己的计划和预热检查点。
 - **复跑阻断 token 间信息交换的旧对照**。使用包含 `TokenTransformer(contextual=False)` 和对应消融脚本的历史源码树。`3530594` 保留了 `dense_transformer.py` 和 `scripts/check_dense_transformer_ablation.py`，后者提供合成对照。精简版的 Transformer 固定采用历史主方法的上下文注意力路径。
 
-两版自适应模型已在同一 CPU 环境使用旧版权重进行 8 组合成对照，覆盖特征扰动和缓存图像视图。单批次的自适应掩码、预测 logits、八项辅助损失及参数梯度逐元素一致。精简版的新实验仍使用自身源码重新生成计划。已有 BLCA 五折成绩继续保留原实验分支和原始产物的出处。
+两版自适应模型已在同一 CPU 环境使用旧版权重进行 8 组合成对照，覆盖特征扰动和缓存图像视图。该对照只支持**同权重、同输入下的单批次前向与反传一致**，不构成端到端复现的证明。精简版能否重现原分数，需以相同的五折划分和训练协议端到端重跑后确认。精简版的新实验使用自身源码重新生成计划。已有 BLCA 五折成绩（`0.7009 ± 0.0441` 逐折峰值、`0.6736 ± 0.0396` 末轮）归属实验分支的原始运行记录。
 
 - 报告 `ARM2_RU_AUX_FIVEFOLD_RESULTS_20261204.md`。
 - 回执 `results/arm2_ru_aux_fivefold_20261204.json`。
