@@ -13,6 +13,9 @@ ROOT = Path('/data1/decur_runs/BLCA_NESTED_ARM2_RUNS')
 EPOCHS = 35
 
 for fold in sorted(ROOT.glob('blca_fold*')):
+    # The archived partial runs are not folds; only the live directories count.
+    if not fold.name[len('blca_fold'):].isdigit():
+        continue
     selection = fold/'run'/'selection.json'
     if selection.is_file():
         record = json.loads(selection.read_text(encoding='utf-8'))
