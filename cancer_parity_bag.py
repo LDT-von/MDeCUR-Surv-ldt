@@ -119,3 +119,15 @@ class BudgetedPatientBag:
                 dtype = chunks[0].dtype if chunks else torch.float32
                 chunks.append(torch.zeros((stop-padding_start, self.feature_dim), dtype=dtype))
         return tuple(torch.cat(chunks, dim=0) for chunks in pieces)
+
+
+def patient_batches(order, size, minimum):
+    if len(order) < minimum:
+        raise ValueError(f'The training split needs at least {minimum} patients for active correlation terms')
+    batches = list(order.split(size))
+    if len(batches[-1]) < minimum:
+        if len(batches) == 1:
+            raise ValueError('Not enough patients for active correlation terms')
+        batches[-2] = torch.cat((batches[-2], batches[-1]))
+        batches.pop()
+    return batches

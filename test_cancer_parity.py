@@ -65,7 +65,7 @@ class PatchBudgetTest(unittest.TestCase):
         for _ in range(3):
             environment = dict(os.environ)
             environment.pop('PYTHONHASHSEED', None)
-            process = subprocess.run([sys.executable, '-c', program],
+            process = subprocess.run([sys.executable, '-X', 'utf8', '-c', program],
                                      capture_output=True, text=True, env=environment)
             self.assertEqual(process.returncode, 0, process.stderr)
             outputs.append(json.loads(process.stdout))

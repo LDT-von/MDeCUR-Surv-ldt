@@ -1,27 +1,32 @@
-"""Two-scale common/private baseline for the staged Dense Transformer configuration."""
+"""Adaptive two-scale common/private decomposition for WSI–RNA survival."""
 import math
 
 import torch
 from torch import nn
 from torch.nn import functional as F
 
-from cancer_dense_model import DensePathwayConfig
 from cancer_pathway import GenePathwayTokenizer
-from dense_adaptive_three_features import AdaptiveDimensionPartition
-from dense_pairing import (PAIRING_PATCH_BUDGET, PAIRING_SCORE_BLOCK_ELEMENTS, _patient_key,
-                           excess_gate, pathway_pairing_scores)
-from dense_three_features import ThreeBranchDenseSurvival
-from dense_transformer import TokenTransformer, _even_rows, encode_patch_windows
+from dense_routed_layers import (PAIRING_PATCH_BUDGET, AdaptiveDimensionPartition, TokenTransformer,
+                                 encode_patch_windows, even_rows, excess_gate, patient_key,
+                                 pathway_pairing_scores, rna_view)
 
 
 ROUTED_LOSS_WEIGHTS = {
-    f'{scale}_{name}': getattr(DensePathwayConfig, f'{scale}_{name}')
-    for scale in ('global', 'dense')
-    for name in ('path_within', 'rna_within', 'common', 'unique')
+    'global_path_within': .0005,
+    'global_rna_within': .0005,
+    'global_common': .001,
+    'global_unique': .001,
+    'dense_path_within': .0005,
+    'dense_rna_within': .0005,
+    'dense_common': .001,
+    'dense_unique': .001,
 }
+MATCH_TEMPERATURE = .2
+RNA_NOISE = .05
+FEATURE_NOISE = .05
 
 
-class RoutedBaseline(nn.Module):
+class ExplicitAdaptiveDenseDecoupling(nn.Module):
     """One shared transformer, called separately on each modality before routing."""
 
     def __init__(self, path_dim, rna_dim, pathway_indices, *, bins=4, hidden=16, local_dim=8,
@@ -39,7 +44,7 @@ class RoutedBaseline(nn.Module):
         self.patch_encoder = nn.Sequential(nn.Linear(path_dim, hidden), nn.LayerNorm(hidden), nn.GELU())
         self.pathways = GenePathwayTokenizer(rna_dim, pathway_indices, hidden)
         self.pathway_queries = nn.Parameter(torch.randn(self.pathways.count, hidden) * .02)
-        self.fusion = TokenTransformer(hidden, contextual=True)
+        self.fusion = TokenTransformer(hidden)
         self.global_path = nn.Linear(hidden, local_dim)
         self.global_rna = nn.Linear(hidden, local_dim)
         self.dense_path = nn.Linear(hidden, local_dim)
@@ -59,7 +64,7 @@ class RoutedBaseline(nn.Module):
                 or len(ids) > len(self.reference_keys) or not torch.isfinite(rna).all()
                 or any(not isinstance(key, str) or not key.strip() for key in ids)):
             raise ValueError('Expected bounded, finite and identified reference RNA rows')
-        keys = self.reference_keys.new_tensor([_patient_key(key) for key in ids])
+        keys = self.reference_keys.new_tensor([patient_key(key) for key in ids])
         if keys.unique().numel() != len(keys):
             raise ValueError('Reference patients must be distinct')
         self.reference_rna.zero_()
@@ -82,15 +87,14 @@ class RoutedBaseline(nn.Module):
         observed = F.cosine_similarity(path_global, rna_global)
         donor_scores = F.normalize(path_global, dim=-1) @ F.normalize(donor_global, dim=-1).T
         for i, bag in enumerate(bags):
-            eligible = keys != _patient_key(bag.patient_id)
+            eligible = keys != patient_key(bag.patient_id)
             counts[i] = eligible.sum()
             if eligible.any():
-                global_gate[i] = excess_gate(observed[i:i+1], donor_scores[i, :, None], eligible)[0]
+                global_gate[i] = excess_gate(observed[i:i+1], donor_scores[i, :, None], eligible)
                 scores = pathway_pairing_scores(probes[i], probes[i], rna_dense[i], donor_dense[eligible],
-                                                DensePathwayConfig.match_temperature, scorer='single_scale',
-                                                block_elements=PAIRING_SCORE_BLOCK_ELEMENTS)
+                                                MATCH_TEMPERATURE)
                 valid = torch.ones(len(scores) - 1, device=scores.device, dtype=torch.bool)
-                dense_gate[i] = excess_gate(scores[0], scores[1:], valid)[0]
+                dense_gate[i] = excess_gate(scores[0], scores[1:], valid)
         return global_gate, dense_gate, counts
 
     def _route(self, path, rna, gate, partition):
@@ -111,9 +115,8 @@ class RoutedBaseline(nn.Module):
         rna = rna.to(self.pathway_queries)
         inputs = [rna]
         if view_seed is not None:
-            inputs.extend(ThreeBranchDenseSurvival._rna_view(
-                rna, bags, view_seed, view, DensePathwayConfig.rna_noise, self.rna_noise_mask)
-                for view in ('A', 'B'))
+            inputs.extend(rna_view(rna, bags, view_seed, view, RNA_NOISE, self.rna_noise_mask)
+                          for view in ('A', 'B'))
         # Keeping the reference call separate also fixes the inference batch shape when A/B are present.
         rna = torch.stack([self.fusion(self.pathways(rows)) for rows in inputs], dim=1)
         pathways, probes, patch_views = [], [], []
@@ -121,13 +124,12 @@ class RoutedBaseline(nn.Module):
             tokens = encode_patch_windows(bag, chunk_size, view_seed is not None, self.path_dim,
                                           self.pathway_queries, self.patch_encoder, self.fusion,
                                           feature_noise_seed=view_seed if self.path_views == 'feature_noise' else None,
-                                          feature_noise=DensePathwayConfig.feature_noise)
-            scores = (tokens @ self.pathway_queries.T) / (
-                math.sqrt(self.hidden) * DensePathwayConfig.match_temperature)
+                                          feature_noise=FEATURE_NOISE)
+            scores = (tokens @ self.pathway_queries.T) / (math.sqrt(self.hidden) * MATCH_TEMPERATURE)
             pathways.append(scores.softmax(1).transpose(1, 2) @ tokens)
             if self.adaptive_partition:
                 with torch.no_grad():
-                    probes.append(self.dense_path(_even_rows(tokens[0], PAIRING_PATCH_BUDGET)))
+                    probes.append(self.dense_path(even_rows(tokens[0], PAIRING_PATCH_BUDGET)))
             if include_patch_views:
                 patch_views.append(self.dense_path(tokens[1:]))
         path = torch.stack(pathways)

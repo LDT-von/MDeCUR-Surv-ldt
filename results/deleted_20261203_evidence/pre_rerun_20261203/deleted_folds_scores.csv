@@ -1,3 +1,0 @@
-fold,Harrell_C,NLL,ssl_epochs,epochs_completed,optimizer_steps,runtime,ssl_first_loss
-blca_fold0,0.6513470681458003,0.89463210105896,30,35,490,"{""device"": ""cuda:0"", ""cuda_name"": ""NVIDIA GeForce RTX 5090"", ""cublas_workspace_config"": "":4096:8"", ""deterministic_algorithms"": ""strict"", ""tf32"": false}",-1.0216004949505046
-blca_fold1,0.6912013536379019,0.8405653834342957,30,35,525,"{""device"": ""cuda:0"", ""cuda_name"": ""NVIDIA GeForce RTX 5090"", ""cublas_workspace_config"": "":4096:8"", ""deterministic_algorithms"": ""strict"", ""tf32"": false}",-1.0094704475467053

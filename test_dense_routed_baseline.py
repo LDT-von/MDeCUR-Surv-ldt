@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from cancer_parity import discrete_nll
-from dense_routed_baseline import (ROUTED_LOSS_WEIGHTS, RoutedBaseline, _supported_correlation,
+from dense_routed_baseline import (ROUTED_LOSS_WEIGHTS, ExplicitAdaptiveDenseDecoupling, _supported_correlation,
                                    baseline_objective)
 
 
@@ -26,8 +26,10 @@ class Bag:
 
 
 def model(adaptive=True):
-    return RoutedBaseline(5, 5, [[0, 3], [1, 4], [2, 4]], bins=2, hidden=8, local_dim=4,
-                          local_common=2, adaptive_partition=adaptive, pairing_reference_size=3)
+    return ExplicitAdaptiveDenseDecoupling(
+        5, 5, [[0, 3], [1, 4], [2, 4]], bins=2, hidden=8, local_dim=4,
+        local_common=2, adaptive_partition=adaptive, pairing_reference_size=3,
+    )
 
 
 def nll(logits, batch):

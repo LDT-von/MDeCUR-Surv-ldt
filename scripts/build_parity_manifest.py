@@ -32,8 +32,7 @@ def sha256_file(path):
 
 
 def build(clinical_csv, split_csv, rna_csv, feature_dir, out_dir, endpoint='dss',
-          split_columns=('train', 'val'), feature_suffix='.pt',
-          drop_patients_without_features=False, exclude_patients=()):
+          split_columns=('train', 'val'), feature_suffix='.pt'):
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f'{out} already exists and is not empty')
@@ -49,39 +48,10 @@ def build(clinical_csv, split_csv, rna_csv, feature_dir, out_dir, endpoint='dss'
     for column in (label_column, censor_column):
         if column not in clinical.columns:
             raise ValueError(f'Clinical table is missing {column}')
-    # The patient key is called "patient_id" in some cohort tables and "case
-    # id" in others, and a few tables carry a "patient_id" column that is
-    # entirely empty.  The split files and the RNA matrix both key on the
-    # case identifier, so the key is resolved from "case id" whenever the
-    # declared "patient_id" column is absent or empty.  The chosen source is
-    # recorded in the metadata so the provenance is explicit.
-    if 'patient_id' not in clinical.columns:
-        patient_key_source = 'case id'
-    elif clinical['patient_id'].isna().all() or not clinical['patient_id'].astype(str).str.strip().ne('').any():
-        patient_key_source = 'case id'
-    else:
-        patient_key_source = 'patient_id'
-    if patient_key_source == 'case id' and 'case id' not in clinical.columns:
-        raise ValueError('Clinical table has neither a usable patient_id nor a case id column')
-    clinical['patient_id'] = clinical[patient_key_source].astype(str)
-    if clinical['patient_id'].str.strip().eq('').any():
-        raise ValueError('Clinical table contains an empty patient identifier')
     genes = list(rna.index.astype(str))
     patients = rna.columns.astype(str)
 
-    # Some reference split tables store the validation cohort padded to the
-    # width of the training column, so the same patient appears several times
-    # in the validation column while the cohort itself is unchanged.  The
-    # repeated entries are collapsed to one per patient, preserving the
-    # original order, and the number of collapsed duplicates is recorded so
-    # the padding is visible in the metadata instead of silent.
-    groups = {}
-    padded_duplicates = {}
-    for name in split_columns:
-        members = [p for p in split[name].dropna().astype(str)]
-        unique = list(dict.fromkeys(members))
-        padded_duplicates[name] = len(members) - len(unique)
-        groups[name] = unique
+    groups = {name: [p for p in split[name].dropna().astype(str)] for name in split_columns}
     overlap = set()
     names = list(groups)
     for i, first in enumerate(names):
@@ -95,38 +65,6 @@ def build(clinical_csv, split_csv, rna_csv, feature_dir, out_dir, endpoint='dss'
     clinical = clinical.dropna(subset=[label_column, censor_column, 'wsi'])
     clinical = clinical.drop_duplicates(subset=['case id'], keep='first')
     known = set(clinical['patient_id'].astype(str))
-    # A patient can be excluded on purpose, for example when a cached patch
-    # feature file exists but cannot be read because the archive is truncated.
-    # Such a patient is removed from every split, exactly like a patient
-    # without features, and the exclusion is recorded so the reason stays
-    # visible in the metadata instead of being silent.
-    excluded = {str(patient).strip() for patient in exclude_patients
-                if str(patient).strip()}
-    present_exclusions = sorted(excluded & known)
-    absent_exclusions = sorted(excluded - known)
-    if absent_exclusions:
-        raise ValueError(f'Excluded patients are not in the clinical table: {absent_exclusions}')
-    if excluded:
-        known -= excluded
-    # A patient can lack the cached patch features for every slide they own.
-    # Such a patient cannot enter a multimodal cohort at all, because there is
-    # no pathology input to pair with the RNA.  The default keeps the original
-    # fail-loud behaviour; the multi-cancer driver opts into dropping them and
-    # records exactly which patients were dropped and why.
-    missing_features = {}
-    if drop_patients_without_features:
-        still_known = set()
-        for patient in known:
-            slides = [s.strip().removesuffix('.svs')
-                      for s in str(clinical.loc[clinical['patient_id'].astype(str) == patient, 'wsi'].iloc[0]).split(',')
-                      if s.strip()]
-            absent = [s for s in slides
-                      if not (Path(feature_dir) / f'{s}{feature_suffix}').is_file()]
-            if absent:
-                missing_features[patient] = absent
-                continue
-            still_known.add(patient)
-        known = still_known
     dropped = {name: [p for p in members if p not in known]
                for name, members in groups.items()}
     groups = {name: [p for p in members if p in known] for name, members in groups.items()}
@@ -200,32 +138,8 @@ def build(clinical_csv, split_csv, rna_csv, feature_dir, out_dir, endpoint='dss'
         'split_source': str(Path(split_csv).resolve()),
         'split_sha256': sha256_file(split_csv),
         'split_columns': list(split_columns),
-        'split_padded_duplicate_entries': {name: count for name, count
-                                            in padded_duplicates.items() if count},
-        'split_padding_note': ('Reference split tables may pad the validation column to the '
-                                'width of the training column. The repeated entries are collapsed '
-                                'to one per patient in the original order; the cohort itself is '
-                                'unchanged.'),
-        'patient_key_source': patient_key_source,
-        'patient_key_note': ('The patient key is read from "patient_id" when that column is '
-                              'present and non-empty, otherwise from "case id". The split files '
-                              'and the RNA matrix both key on the case identifier.'),
         'patients_dropped_for_missing_labels': {name: len(values)
                                                  for name, values in dropped.items() if values},
-        'patients_dropped_for_missing_features': {
-            'count': len(missing_features),
-            'patients': {patient: slides for patient, slides in sorted(missing_features.items())},
-            'note': ('These patients have clinical outcomes and RNA but no cached patch '
-                     'features for their slides, so they cannot enter a multimodal cohort. '
-                     'They are dropped from every split and are not counted as censored.'),
-        },
-        'patients_excluded_by_request': {
-            'count': len(present_exclusions),
-            'patients': present_exclusions,
-            'note': ('These patients were excluded on purpose by the caller, for example '
-                     'because a cached patch feature file exists but cannot be read. '
-                     'They are removed from every split and are not counted as censored.'),
-        },
         'rna_source': str(Path(rna_csv).resolve()),
         'rna_sha256': sha256_file(rna_csv),
         'gene_count': len(genes),
@@ -257,18 +171,9 @@ def main():
     parser.add_argument('--endpoint', default='dss', choices=['dss', 'os', 'pfs', 'dfs'])
     parser.add_argument('--split-columns', nargs='+', default=['train', 'val'])
     parser.add_argument('--feature-suffix', default='.pt')
-    parser.add_argument('--drop-patients-without-features', action='store_true',
-                        help='Drop patients whose cached patch features are absent instead of '
-                             'failing. The dropped patients and their missing slides are '
-                             'recorded in the metadata.')
-    parser.add_argument('--exclude-patients', nargs='*', default=[],
-                        help='Patient identifiers to remove from every split on purpose, for '
-                             'example when a cached patch feature file exists but cannot be '
-                             'read. The excluded patients are recorded in the metadata.')
     args = parser.parse_args()
     metadata = build(args.clinical, args.split, args.rna, args.feature_dir, args.out,
-                     args.endpoint, tuple(args.split_columns), args.feature_suffix,
-                     args.drop_patients_without_features, tuple(args.exclude_patients))
+                     args.endpoint, tuple(args.split_columns), args.feature_suffix)
     print(json.dumps(metadata, indent=2, ensure_ascii=False))
 
 
