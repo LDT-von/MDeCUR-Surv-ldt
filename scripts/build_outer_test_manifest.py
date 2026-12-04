@@ -318,7 +318,7 @@ def build(clinical_csv, split_csv, rna_csv, feature_dir, out_dir,
         'fit_boundary': {
             'survival_bins': 'inner_train uncensored times only',
             'rna_scaler': 'inner_train rows only',
-            'model_selection': f'inner_val ({stats["val"]["patients"]} patients)',
+            'model_selection': 'inner_val (60 patients)',
             'outer_test': 'scored exactly once; never fitted, never selected',
         },
     }

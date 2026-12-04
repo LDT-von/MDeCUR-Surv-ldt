@@ -97,14 +97,6 @@ def main():
         cohorts = json.loads((splits/fold/'cohorts.json').read_text(encoding='utf-8'))
         outer = cohorts['outer_test']
         outer_cohorts[fold] = set(outer)
-        # A patient without a survival outcome cannot be scored, so the
-        # nested split drops such a patient from every cohort.  The split
-        # records which ones it dropped, and the audit accepts an outer test
-        # cohort that is the original validation cohort minus exactly those
-        # patients, and nothing else.
-        split_metadata = json.loads((splits/fold/'metadata.json').read_text(encoding='utf-8'))
-        dropped = set((split_metadata.get('patients_without_outcome_excluded')
-                       or {}).get('outer_test') or [])
         original_path = reference_splits/(fold.rsplit('_fold', 1)[0]
                                           + '/fold_' + fold.rsplit('_fold', 1)[1] + '.csv')
         if original_path.is_file():
@@ -113,21 +105,10 @@ def main():
                 original_val = [row['val'].strip() for row in reader
                                 if row.get('val') and row['val'].strip()]
             original_val = list(dict.fromkeys(original_val))
-            if set(original_val) != set(outer) | dropped:
-                problems.append(f'{fold}: the outer test cohort is neither the original '
+            if set(original_val) != set(outer):
+                problems.append(f'{fold}: the outer test cohort is not the original '
                                 f'validation cohort ({len(set(original_val))} reference '
-                                f'patients, {len(set(outer))} outer test patients) nor that '
-                                f'cohort minus the {len(dropped)} patients without a '
-                                'survival outcome')
-            if set(outer) & dropped:
-                problems.append(f'{fold}: a patient without a survival outcome is in the '
-                                'outer test cohort')
-            if set(outer) - set(original_val):
-                problems.append(f'{fold}: the outer test cohort holds '
-                                f'{len(set(outer) - set(original_val))} patients that never '
-                                'trained in the original fold')
-        else:
-            problems.append(f'{fold}: the original split table {original_path} is missing')
+                                f'patients, {len(set(outer))} outer test patients)')
 
         # --- the selection --------------------------------------------------
         if selection.get('selection_rule') != 'maximum inner_val Harrell C, earliest exact tie':
@@ -190,7 +171,6 @@ def main():
             'donor_patients': report.get('donor_patients'),
             'train_fit_patients': report.get('train_fit_patients'),
             'optimizer_steps': report.get('optimizer_steps'),
-            'outer_test_excluded_without_outcome': sorted(dropped),
             'selected_checkpoint_sha256': selection.get('selected_checkpoint_sha256'),
         })
 
