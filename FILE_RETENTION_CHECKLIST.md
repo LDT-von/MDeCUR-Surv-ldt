@@ -24,6 +24,11 @@
 
 请按整棵源码树保留实验分支 `feature/arm2-fixed-decomposition`。已核对 `3530594` 与原报告版本 `db05d1e` 的 Git 文件树相同。服务器已有实验工作树为 `/data1/MDeCUR-Surv-ldt-1-arm2fixed`。并行脚本使用该绝对路径，历史计划也可能校验源码与输入路径，保留原工作树和所关联的 Git 元数据。
 
+- **复现已报告的 BLCA 五折和固定解耦消融**。使用 `feature/arm2-fixed-decomposition` 的 `3530594` 源码树。精简版的 `comparison_fold0.py run` 只提供 `routed_stage0` 和 `routed_ru_aux`。底层仍能用 `adaptive_partition=False` 将前 `local_common` 个坐标划为共有。历史 `routed_ru_aux_fixed_decomposition` 的计划和训练入口在实验分支，两种设置各用自己的计划和预热检查点。
+- **复跑阻断 token 间信息交换的旧对照**。使用包含 `TokenTransformer(contextual=False)` 和对应消融脚本的历史源码树。`3530594` 保留了 `dense_transformer.py` 和 `scripts/check_dense_transformer_ablation.py`，后者提供合成对照。精简版的 Transformer 固定采用历史主方法的上下文注意力路径。
+
+两版自适应模型已在同一 CPU 环境使用旧版权重进行 8 组合成对照，覆盖特征扰动和缓存图像视图。单批次的自适应掩码、预测 logits、八项辅助损失及参数梯度逐元素一致。精简版的新实验仍使用自身源码重新生成计划。已有 BLCA 五折成绩继续保留原实验分支和原始产物的出处。
+
 - 报告 `ARM2_RU_AUX_FIVEFOLD_RESULTS_20261204.md`。
 - 回执 `results/arm2_ru_aux_fivefold_20261204.json`。
 - 曲线 `results/arm2_ru_aux_fivefold_curves_20261204/`，共 7 张 PNG。
