@@ -69,14 +69,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONHASHSEED=0
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
 
-case " $VARIANTS " in
-  *" adaptive "*) ;;
-  *) echo "Unknown variant list: $VARIANTS" >&2; exit 2 ;;
-esac
-case " $VARIANTS " in
-  *" fixed "*) ;;
-  *) echo "Unknown variant list: $VARIANTS" >&2; exit 2 ;;
-esac
+# The variant list is validated element by element.  The historical runner
+# required both variants to be present at once, which forced the fixed
+# decomposition ablation to run whenever the main method ran.  The main
+# method is routed_ru_aux, so a queue that asks only for "adaptive" must be
+# able to run without the ablation.
+for variant in $VARIANTS; do
+  case "$variant" in
+    adaptive|fixed) ;;
+    *) echo "Unknown variant: $variant" >&2; exit 2 ;;
+  esac
+done
 
 src="$INPUTS/${cancer}_fold${fold}"
 [[ -d "$src" ]] || { echo "Missing fold inputs: $src" >&2; exit 2; }
