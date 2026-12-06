@@ -1,64 +1,105 @@
 #!/usr/bin/env bash
-# Keep exactly one arm-2 fold per GPU busy.
+# Queue driver for one GPU.
 #
 # The arm-2 five-fold queue is embarrassingly parallel across folds: each fold
-# builds its own plan, trains its own stage-0 per variant and owns its own
-# output directory, and the plan does not record the device.  Two processes can
-# therefore run at the same time, one per GPU, without sharing any state.
+# builds its own plan, trains its own stage-0 and owns its own output
+# directory, and the plan does not record the device.  This scheduler keeps
+# one fold per GPU busy and skips a fold whose output directory already
+# exists, so an interrupted queue can be restarted with the same command.
 #
-# This scheduler runs fold pairs.  A pair starts on both GPUs, waits for both to
-# finish, then starts the next pair.  A fold whose directory already exists is
-# skipped, so an interrupted queue can be restarted with the same command.
+# Usage:
+#   bash scripts/run_multicancer_arm2_parallel.sh [--workers N] [--dry-run]
 #
-# The deterministic environment is exported here so every process sees the same
-# hash seed and the same cuBLAS workspace configuration.
+# Environment overrides:
+#   CANCERS  space separated cancer list  (default "kirc luad hnsc skcm")
+#   FOLDS    space separated fold list    (default "0 1 2 3 4")
+#   ROOT     run output root               (default /data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD)
+#   DEVICE   CUDA device                   (default cuda:0)
+#   PY       interpreter                   (default /data1/venv_cu128/bin/python)
 set -uo pipefail
 
-cd /data1/MDeCUR-Surv-ldt-1-arm2fixed
+cd /data1/decur_runs/worktree_arm2_3530594
 export PYTHONHASHSEED=0
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
 
-ROOT=/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD
+CANCERS=${CANCERS:-"kirc luad hnsc skcm"}
+FOLDS=${FOLDS:-"0 1 2 3 4"}
+ROOT=${ROOT:-/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD}
+DEVICE=${DEVICE:-cuda:0}
+PY=${PY:-/data1/venv_cu128/bin/python}
 LOGDIR=/data1/decur_runs/arm2_logs
-mkdir -p "$LOGDIR"
+QUEUE=${QUEUE:-/data1/decur_runs/arm2_remaining_queue.log}
+WORKERS=1
+DRY_RUN=0
 
-# Folds already owned by another live process are not started again.
-claimed_folds="${1:-3 4}"
+while (( $# )); do
+  case "$1" in
+    --workers) WORKERS=$2; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
+  esac
+done
+(( WORKERS >= 1 )) || { echo 'workers must be at least 1' >&2; exit 2; }
 
-run_pair() {
-  local f_a=$1 f_b=$2
-  local pids=()
-  for spec in "$f_a:0" "$f_b:1"; do
-    local fold=${spec%%:*} dev=${spec##*:}
-    local out="$ROOT/blca_fold${fold}"
-    if [[ -e "$out" ]]; then
-      echo "[scheduler] fold$fold already has $out, skipping"
-      continue
-    fi
-    if pgrep -f "run_multicancer_fivefold_arm2.sh blca ${fold} " > /dev/null; then
-      echo "[scheduler] fold$fold is already running, skipping"
-      continue
-    fi
-    echo "[scheduler] starting fold$fold on cuda:$dev"
-    DEVICE="cuda:$dev" bash scripts/run_multicancer_fivefold_arm2.sh blca "$fold" "$ROOT" \
-      > "$LOGDIR/fold${fold}.log" 2>&1 &
-    pids+=($!)
+mkdir -p "$LOGDIR" "$ROOT"
+
+tasks=()
+for cancer in $CANCERS; do
+  for fold in $FOLDS; do
+    tasks+=("$cancer $fold")
   done
-  if (( ${#pids[@]} == 0 )); then
-    echo "[scheduler] nothing to run for pair $f_a $f_b"
+done
+
+if (( DRY_RUN )); then
+  for task in "${tasks[@]}"; do echo "would run: $task"; done
+  exit 0
+fi
+
+printf '=== queue start %s workers=%s device=%s ===\n' "$(date -Is)" "$WORKERS" "$DEVICE" >> "$QUEUE"
+
+run_fold() {
+  local cancer=$1 fold=$2
+  local out="$ROOT/${cancer}_fold${fold}"
+  if [[ -d "$out" ]]; then
+    printf '[skip] %s fold%s already has an output directory\n' "$cancer" "$fold" >> "$QUEUE"
     return 0
   fi
-  local rc=0
-  for pid in "${pids[@]}"; do
-    wait "$pid" || rc=1
-  done
-  echo "[scheduler] pair $f_a $f_b finished with rc=$rc"
-  return $rc
+  printf '[start] %s fold%s %s\n' "$cancer" "$fold" "$(date -Is)" >> "$QUEUE"
+  DEVICE="$DEVICE" EPOCHS="${EPOCHS:-35}" VARIANTS="${VARIANTS:-adaptive}" \
+    bash scripts/run_multicancer_fivefold_arm2.sh "$cancer" "$fold" "$ROOT" \
+    > "$LOGDIR/${cancer}_fold${fold}.log" 2>&1
+  local status=$?
+  if (( status == 0 )); then
+    printf '[done]  %s fold%s %s\n' "$cancer" "$fold" "$(date -Is)" >> "$QUEUE"
+  else
+    printf '[FAIL]  %s fold%s status=%s %s\n' "$cancer" "$fold" "$status" "$(date -Is)" >> "$QUEUE"
+  fi
+  return $status
 }
 
-# Each pair is one GPU each.  The pairs run one after another so that at most
-# two training processes share the machine at any time.
-if [[ " $claimed_folds " == *" 3 "* || " $claimed_folds " == *" 4 "* ]]; then
-  run_pair 3 4 || true
+running=0
+for task in "${tasks[@]}"; do
+  read -r cancer fold <<< "$task"
+  run_fold "$cancer" "$fold" &
+  running=$((running+1))
+  if (( running >= WORKERS )); then
+    wait -n 2>/dev/null || wait
+    running=$((running-1))
+  fi
+done
+wait
+
+failed=()
+for cancer in $CANCERS; do
+  for fold in $FOLDS; do
+    [[ -f "$ROOT/${cancer}_fold${fold}/summary.json" ]] || failed+=("$cancer fold$fold")
+  done
+done
+if (( ${#failed[@]} )); then
+  printf '[queue] incomplete folds: %s\n' "${failed[*]}" >> "$QUEUE"
+  printf 'queue finished with %d incomplete fold(s): %s\n' "${#failed[@]}" "${failed[*]}"
+  exit 1
 fi
-echo "[scheduler] done"
+printf '=== queue finished %s ===\n' "$(date -Is)" >> "$QUEUE"
+printf 'queue finished: all %d folds complete under %s\n' "${#tasks[@]}" "$ROOT"
