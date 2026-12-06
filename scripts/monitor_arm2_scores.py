@@ -75,9 +75,7 @@ def read_curve_from_log(path):
             continue
         if record.get('epoch') is None or record.get('Harrell_C') is None:
             continue
-        curve.append({'epoch': record['epoch'],
-                      'Harrell_C': record['Harrell_C'],
-                      'NLL': record.get('NLL')})
+        curve.append((record['epoch'], record['Harrell_C'], record.get('NLL')))
     return curve
 
 
