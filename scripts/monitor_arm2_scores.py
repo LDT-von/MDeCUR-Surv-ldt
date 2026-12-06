@@ -98,7 +98,7 @@ def fold_state(root, cancer, fold):
         state['last_epoch'] = report.get('last_epoch') or 0
         state['last_C'] = last.get('c_index')
         state['last_NLL'] = last.get('validation_nll')
-        state['best_C'] = (report.get('validation_curve') or [{}])[0].get('Harrell_C')
+        state['best_C'] = None
         curve = report.get('validation_curve') or []
         points = [(c.get('epoch'), c.get('Harrell_C'), c.get('NLL')) for c in curve]
         state['curve'] = [p for p in points if p[0] is not None]
