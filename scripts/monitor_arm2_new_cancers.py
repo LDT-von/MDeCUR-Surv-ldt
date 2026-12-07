@@ -64,7 +64,7 @@ def curve_from_log(path):
             continue
         if record.get('epoch') is None or record.get('Harrell_C') is None:
             continue
-        curve.append((record['epoch'], record['Harrell_C']))
+        curve.append((record['epoch'], record['Harrell_C'], record.get('NLL')))
     return curve
 
 
@@ -89,8 +89,8 @@ def fold_scores(root, cancer, fold):
                  for c in (report.get('validation_curve') or [])
                  if c.get('epoch') is not None and c.get('Harrell_C') is not None]
         if curve:
-            best_epoch, best_c = max(curve, key=lambda p: p[1])
-            state['best_C'], state['best_epoch'] = best_c, best_epoch
+            best = max(curve, key=lambda p: p[1])
+            state['best_C'], state['best_epoch'] = best[1], best[0]
         return state
 
     curve = curve_from_log(directory / f'{MAIN_ARM}.log')
@@ -98,8 +98,9 @@ def fold_scores(root, cancer, fold):
         state['state'] = 'running'
         state['last_epoch'] = curve[-1][0]
         state['last_C'] = curve[-1][1]
-        best_epoch, best_c = max(curve, key=lambda p: p[1])
-        state['best_C'], state['best_epoch'] = best_c, best_epoch
+        state['nll'] = curve[-1][2]
+        best = max(curve, key=lambda p: p[1])
+        state['best_C'], state['best_epoch'] = best[1], best[0]
         return state
 
     if (directory / 'stage0_adaptive').is_dir():
@@ -107,19 +108,58 @@ def fold_scores(root, cancer, fold):
     return state
 
 
+def running_devices(root):
+    """Map each running fold directory to the device that trains it.
+
+    The mapping is read from the live command lines, so it stays correct
+    when several queues run at the same time on different devices.  A fold
+    that is not running simply has no entry.
+    """
+    devices = {}
+    proc = Path('/proc')
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            raw = (entry / 'cmdline').read_bytes()
+        except OSError:
+            continue
+        parts = [p for p in raw.decode('utf-8', 'replace').split('\0') if p]
+        if not any('comparison_fold0' in p or 'train_pathway_parity' in p
+                   for p in parts):
+            continue
+        device = out = None
+        for index, part in enumerate(parts):
+            if part == '--device' and index + 1 < len(parts):
+                device = parts[index + 1]
+            if part == '--out' and index + 1 < len(parts):
+                out = parts[index + 1]
+        if not out:
+            continue
+        try:
+            directory = Path(out).parent
+        except (OSError, ValueError):
+            continue
+        if root in directory.parents or directory.parent == root:
+            devices[directory.name] = device or '?'
+    return devices
+
+
 def print_table(states):
-    header = (f"{'cancer':9s} {'fold':>4s} {'state':>8s} {'ep':>4s} "
-              f"{'best C':>9s} {'@ep':>4s} {'last C':>9s} {'gap':>7s}")
+    header = (f"{'cancer':9s} {'fold':>4s} {'gpu':>6s} {'state':>8s} {'ep':>4s} "
+              f"{'best C':>9s} {'@ep':>4s} {'last C':>9s} {'last NLL':>9s} {'gap':>7s}")
     print(header)
     print('-' * len(header))
     for s in states:
         best = f'{s["best_C"]:.6f}' if s['best_C'] is not None else '-'
         last = f'{s["last_C"]:.6f}' if s['last_C'] is not None else '-'
+        nll = f'{s["nll"]:.4f}' if s['nll'] is not None else '-'
         gap = ('-' if s['best_C'] is None or s['last_C'] is None
                else f'{s["best_C"] - s["last_C"]:+.4f}')
         best_ep = str(s['best_epoch']) if s['best_epoch'] is not None else '-'
-        print(f'{s["cancer"]:9s} {s["fold"]:4d} {s["state"]:>8s} {s["last_epoch"]:4d} '
-              f'{best:>9s} {best_ep:>4s} {last:>9s} {gap:>7s}')
+        gpu = s.get('gpu') or '-'
+        print(f'{s["cancer"]:9s} {s["fold"]:4d} {gpu:>6s} {s["state"]:>8s} {s["last_epoch"]:4d} '
+              f'{best:>9s} {best_ep:>4s} {last:>9s} {nll:>9s} {gap:>7s}')
 
 
 def print_rollup(states):
@@ -166,10 +206,13 @@ def main():
     cancers = args.cancer or list(CANCERS)
 
     while True:
+        devices = running_devices(root)
         states = []
         for cancer in cancers:
             for fold in range(5):
-                states.append(fold_scores(root, cancer, fold))
+                state = fold_scores(root, cancer, fold)
+                state['gpu'] = devices.get(f'{cancer}_fold{fold}')
+                states.append(state)
         print(f'\n===== {time.strftime("%Y-%m-%d %H:%M:%S")} =====')
         print_table(states)
         print_rollup(states)
