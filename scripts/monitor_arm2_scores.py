@@ -41,7 +41,8 @@ MAIN_ARM = 'routed_ru_aux'
 EPOCH_BUDGET = 35
 # The cancers that the queue still has to run.  The completed BLCA rows are
 # kept in the same table so every number is read under one convention.
-CANCERS = ('blca', 'kirc', 'luad', 'hnsc', 'skcm')
+CANCERS = ('blca', 'kirc', 'luad', 'hnsc', 'skcm',
+           'brca', 'coadread', 'lusc', 'stad', 'ucec')
 
 
 def read_json(path):
