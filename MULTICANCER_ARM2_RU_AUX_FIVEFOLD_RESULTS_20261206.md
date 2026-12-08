@@ -6,6 +6,10 @@
 源码树：`3530594`（实验分支 `feature/arm2-fixed-decomposition`），队列与监控脚本在 `feature/arm2-remaining-cancers-queue`
 执行环境：`/data1/venv_cu128/bin/python`，PyTorch 2.8.0+cu128，RTX 5090，`PYTHONHASHSEED=0`，`CUBLAS_WORKSPACE_CONFIG=:4096:8`，确定性算法 strict
 
+> **第二批（BRCA / COADREAD / LUSC / STAD / UCEC）的结果另见
+> [`MULTICANCER_ARM2_RU_AUX_SECOND_BATCH_RESULTS_20261208.md`](MULTICANCER_ARM2_RU_AUX_SECOND_BATCH_RESULTS_20261208.md)。**
+> 第二批是重跑，产物齐全，并额外引入了 `routed_ru_nll` 对照臂。两个批次的癌种不重叠。
+
 ## 零、产物丢失与分数恢复说明
 
 2026-12-06 17:16 起，`/data1/decur_runs/MULTICANCER_ARM2_RU_AUX_FIVEFOLD/` 下的 25 折**续训产物**（`report.json`、checkpoint、逐折预测 CSV、逐 epoch 曲线）与三份汇总文件被外部删除，同一时间检出源码的 worktree 目录 `/data1/decur_runs/worktree_arm2_3530594` 也被删除，导致当时在跑的队列全线失败（status 127）。
