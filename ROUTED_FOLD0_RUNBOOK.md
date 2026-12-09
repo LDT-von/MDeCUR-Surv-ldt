@@ -1,6 +1,6 @@
-# 显式自适应稠密解耦自监督网络的 BLCA fold 0 运行说明
+# DAMI-Surv 的 BLCA fold 0 运行说明
 
-`routed_stage0` 预热模型权重，`routed_ru_aux` 从该检查点继续训练。两阶段均使用有结局标签的逐患者离散生存 NLL 和八项自监督双视图相关约束。病理双视图由预提取特征扰动生成。主结果取最后一轮开发验证。
+`--model routed_stage0` 预热 DAMI-Surv 权重，`--model DAMI-Surv` 从该检查点继续训练。两阶段均使用有结局标签的逐患者离散生存 NLL 和八项自监督双视图相关约束。病理双视图由预提取特征扰动生成。主结果取最后一轮开发验证。
 
 ## 输入
 
@@ -29,10 +29,12 @@ common=(--plan "$OUT/plan.json" --plan-sha256 "$PLAN_SHA" --device cuda:0)
 "$PY" comparison_fold0.py run "${common[@]}" --model routed_stage0 --out "$OUT/stage0"
 STAGE0="$OUT/stage0/checkpoint.pt"
 STAGE0_SHA=$(sha256sum "$STAGE0" | cut -d " " -f 1)
-"$PY" comparison_fold0.py run "${common[@]}" --model routed_ru_aux \
+"$PY" comparison_fold0.py run "${common[@]}" --model DAMI-Surv \
   --stage0 "$STAGE0" --stage0-sha256 "$STAGE0_SHA" --out "$OUT/routed_ru_aux"
 ```
 
 新旧代码的源码哈希不同，复跑时请用当前代码重新创建计划。计划必须在实际运行的 Python 环境中生成。
+
+旧命令 `--model routed_ru_aux` 仍可用于续训，产物沿用该运行编号。新报告和检查点用 `method_name` 记录 `DAMI-Surv`，检查点的架构字段继续使用 `RoutedDenseSurvival`。
 
 `routed_ru_aux/report.json` 保存末轮指标和每轮损失。启用 `--routed-validation-curves` 时另保存逐轮验证指标。`checkpoint_last.pt` 和 `val_predictions_last.csv` 对应末轮检查点和逐患者生存预测。

@@ -1,6 +1,6 @@
 # 从这里开始
 
-当前工作区用**显式自适应稠密解耦自监督网络**做 WSI＋RNA 生存预测，主实验运行编号为 `routed_ru_aux`。
+当前工作区用 **DAMI-Surv** 做 WSI＋RNA 生存预测。续训使用 `--model DAMI-Surv`，主实验运行编号为 `routed_ru_aux`。
 
 - [项目 README](README.md) 介绍模型和源码入口。
 - [运行说明](ROUTED_FOLD0_RUNBOOK.md) 说明如何生成计划、预热和续训。

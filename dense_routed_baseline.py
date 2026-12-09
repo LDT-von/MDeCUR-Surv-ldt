@@ -1,4 +1,4 @@
-"""Adaptive two-scale common/private decomposition for WSI–RNA survival."""
+"""DAMI-Surv, the adaptive two-scale WSI–RNA survival model."""
 import math
 
 import torch
@@ -11,6 +11,7 @@ from dense_routed_layers import (PAIRING_PATCH_BUDGET, AdaptiveDimensionPartitio
                                  pathway_pairing_scores, rna_view)
 
 
+DAMI_SURV_NAME = 'DAMI-Surv'
 ROUTED_LOSS_WEIGHTS = {
     'global_path_within': .0005,
     'global_rna_within': .0005,
@@ -26,7 +27,7 @@ RNA_NOISE = .05
 FEATURE_NOISE = .05
 
 
-class ExplicitAdaptiveDenseDecoupling(nn.Module):
+class DAMISurv(nn.Module):
     """One shared transformer, called separately on each modality before routing."""
 
     def __init__(self, path_dim, rna_dim, pathway_indices, *, bins=4, hidden=16, local_dim=8,
@@ -146,6 +147,10 @@ class ExplicitAdaptiveDenseDecoupling(nn.Module):
         return {'baseline': logits, 'path': path, 'rna': rna, 'global': global_parts, 'dense': dense_parts,
                 'global_common_mask': global_parts['mask'][:, 0], 'dense_common_mask': dense_parts['mask'],
                 'global_gate': gg, 'dense_gate': dg, 'reference_count': donors, 'patch_views': patch_views}
+
+
+# Keep the historical Python import available to existing tools and scripts.
+ExplicitAdaptiveDenseDecoupling = DAMISurv
 
 
 def _supported_correlation(left, right, support, target, *, within=False, eps=1e-4):

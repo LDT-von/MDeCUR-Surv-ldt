@@ -1,6 +1,6 @@
-# 自适应稠密解耦项目文件保留清单
+# DAMI-Surv 项目文件保留清单
 
-项目主方法是**显式自适应稠密解耦自监督网络**，代码类为 `ExplicitAdaptiveDenseDecoupling`，运行编号为 `routed_ru_aux`。`routed_stage0` 是同一模型的预热阶段。五折实验中的 `routed_ru_aux_fixed_decomposition` 是固定划分消融。请保留主方法的独立运行能力，以及已出分实验的复现材料。
+项目主方法是 **DAMI-Surv**，代码类为 `DAMISurv`，历史运行编号为 `routed_ru_aux`。`routed_stage0` 是同一模型的预热阶段。五折实验中的 `routed_ru_aux_fixed_decomposition` 是固定划分消融。请保留主方法的独立运行能力，以及已出分实验的复现材料。
 
 ## 一、当前精简版源码
 
@@ -24,7 +24,7 @@
 
 在同一仓库的 Git 历史中保留实验分支 `feature/arm2-fixed-decomposition` 和完整的 `3530594` 源码树，其 Git 文件树与原报告版本 `db05d1e` 相同。`/data1/MDeCUR-Surv-ldt-1-arm2fixed` 是历史运行路径，旧并行脚本写死了这个路径。以后需要复跑时，按需临时检出 `3530594`，从实际检出目录调用 `scripts/run_multicancer_fivefold_arm2.sh`，按原协议为新的运行目录生成计划。
 
-- **复现已报告的 BLCA 五折和固定解耦消融**。使用 `feature/arm2-fixed-decomposition` 的 `3530594` 源码树。精简版的 `comparison_fold0.py run` 只提供 `routed_stage0` 和 `routed_ru_aux`。底层仍能用 `adaptive_partition=False` 将前 `local_common` 个坐标划为共有。历史 `routed_ru_aux_fixed_decomposition` 的计划和训练入口在实验分支，两种设置各用自己的计划和预热检查点。
+- **复现已报告的 BLCA 五折和固定解耦消融**。使用 `feature/arm2-fixed-decomposition` 的 `3530594` 源码树。当前 `comparison_fold0.py run` 支持预热 `routed_stage0` 和主方法 `DAMI-Surv`，兼容旧入口 `routed_ru_aux`。底层仍能用 `adaptive_partition=False` 将前 `local_common` 个坐标划为共有。历史 `routed_ru_aux_fixed_decomposition` 的计划和训练入口在实验分支，两种设置各用自己的计划和预热检查点。
 - **复跑阻断 token 间信息交换的旧对照**。使用包含 `TokenTransformer(contextual=False)` 和对应消融脚本的历史源码树。`3530594` 保留了 `dense_transformer.py` 和 `scripts/check_dense_transformer_ablation.py`，后者提供合成对照。精简版的 Transformer 固定采用历史主方法的上下文注意力路径。
 
 两版自适应模型已在同一 CPU 环境使用旧版权重进行 8 组合成对照，覆盖特征扰动和缓存图像视图。该对照只支持**同权重、同输入下的单批次前向与反传一致**，不构成端到端复现的证明。精简版能否重现原分数，需以相同的五折划分和训练协议端到端重跑后确认。精简版的新实验使用自身源码重新生成计划。已有 BLCA 五折成绩（`0.7009 ± 0.0441` 逐折峰值、`0.6736 ± 0.0396` 末轮）归属实验分支的原始运行记录。
@@ -58,7 +58,7 @@
 1. 在 `/data1/MDeCUR-Surv-ldt-1` 查看 `git worktree list`，核对主目录和两个旧链接工作树干净且无任务使用。先将旧 `-research` 工作树切到同一提交的分离 HEAD，释放研究分支，再在主目录切到 `research/explicit-adaptive-dense-decoupling` 并快进到远端发布版本。
 2. 对计划、检查点和结果登记路径、大小与 SHA-256。确认两种设置各有 5 份续训报告和对应预热权重，三份汇总和 7 张曲线齐全。缺项按路径列出，保留已有产物。
 3. 主目录验收通过后，对没有未提交、未跟踪或忽略文件的旧 `-research` 和 `-arm2fixed` 链接工作树执行普通的 `git worktree remove`，保留两条分支及共享 `.git`。归档核验时可用固定提交 `3530594` 直接检查 Git 树中的历史源码。
-4. 精简版就绪后检查 `python -B comparison_fold0.py run --help`，运行编号应为 `routed_stage0` 和 `routed_ru_aux`。需要复跑时，在目标环境按运行说明重新生成计划。原五折计划随历史结果归档。
+4. 精简版就绪后检查 `python -B comparison_fold0.py run --help`，应显示预热 `routed_stage0`、主方法 `DAMI-Surv` 和兼容入口 `routed_ru_aux`。需要复跑时，在目标环境按运行说明重新生成计划。原五折计划随历史结果归档。
 5. 回传实际保留和归档的路径、分支 SHA、五折产物件数与缺项。整理阶段以文件登记和本地检查为主。
 
 ## 五、解耦效果诊断（2026-12-05，基于 BLCA fold0 归档 checkpoint）

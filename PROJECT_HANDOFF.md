@@ -2,14 +2,14 @@
 
 ## 唯一主架构
 
-**显式自适应稠密解耦自监督网络**是本项目唯一的主模型。代码类为 [`ExplicitAdaptiveDenseDecoupling`](dense_routed_baseline.py)。主方法的实验成绩对应自适应设置 `routed_ru_aux`。
+**DAMI-Surv** 是本项目的唯一主模型。代码类为 [`DAMISurv`](dense_routed_baseline.py)，已报告的主方法成绩对应自适应运行 `routed_ru_aux`。
 
 1. 将同一患者的 WSI 病理 patch 特征和 bulk RNA 分别编码。两种模态分别调用同一套 Transformer 参数，病理侧用可学习的通路查询池化 patch，RNA 侧按同一组基因通路生成 token。
 2. 在患者级和通路级，比较本人 WSI–RNA 配对与训练折 RNA 参考库中得分最高的错配。将配对优势与逐坐标一致性结合，生成两种模态共用的硬掩码，显式划分共有和私有坐标。
 3. 从参考视图提取共有和私有表征。共有头汇总两种模态，私有头保留模态身份。两头的 logits 相加，得到离散时间危险率和生存曲线。
 4. 训练联合优化逐患者生存 NLL 和八项自监督相关约束。增强视图 A、B 复用参考视图的掩码，两个尺度各计算病理模态内、RNA 模态内、跨模态共有对齐及跨模态私有去相关四项。
 
-`routed_stage0` 保存同一模型的预热权重，`routed_ru_aux` 加载该权重续训。检查点元数据沿用 `RoutedDenseSurvival` 这个架构记录名。实验分支的固定解耦用于检验自适应划分，作为消融对照。
+`--model routed_stage0` 保存预热权重，`--model DAMI-Surv` 加载该权重续训。旧命令 `--model routed_ru_aux` 继续可用。新产物的 `method_name` 为 `DAMI-Surv`，检查点的架构标识仍为 `RoutedDenseSurvival`。实验分支的固定解耦用于检验自适应划分，作为消融对照。
 
 ## 运行与结果
 

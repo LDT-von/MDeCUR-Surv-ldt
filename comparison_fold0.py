@@ -1,4 +1,4 @@
-"""Locked BLCA fold 0 plan and training entry point for adaptive dual-scale R/U."""
+"""Locked BLCA fold 0 planning and training for DAMI-Surv."""
 import argparse
 import csv
 import hashlib
@@ -19,6 +19,7 @@ from cancer_pathway import read_pathway_mapping
 from cancer_stream_data import load_stream_manifest, stream_cohort_fingerprint
 from comparison_routed import (ROUTED_ARM, ROUTED_STAGE0, ROUTED_SETTINGS, digest,
                                json_hash, run_routed, write_new)
+from dense_routed_baseline import DAMI_SURV_NAME
 
 
 MODELS = (ROUTED_STAGE0, ROUTED_ARM)
@@ -205,13 +206,15 @@ def make_plan(manifest, survival_reference, reference_run=None, *, genes=None, p
 
 def run_model(plan_path, plan_sha256, model_id, out, device='cpu', smoke=False, *,
               stage0=None, stage0_sha256=None):
+    if model_id == DAMI_SURV_NAME:
+        model_id = ROUTED_ARM
     if model_id not in MODELS:
-        raise ValueError('Expected routed_stage0 or routed_ru_aux')
+        raise ValueError(f'Expected {ROUTED_STAGE0}, {DAMI_SURV_NAME} or {ROUTED_ARM}')
     if model_id == ROUTED_ARM:
         if not (stage0 and stage0_sha256):
-            raise ValueError('routed_ru_aux requires --stage0 and --stage0-sha256')
+            raise ValueError(f'{DAMI_SURV_NAME} requires --stage0 and --stage0-sha256')
     elif stage0 is not None or stage0_sha256 is not None:
-        raise ValueError('Only routed_ru_aux accepts a stage-0 checkpoint')
+        raise ValueError(f'Only {DAMI_SURV_NAME} accepts a stage-0 checkpoint')
     destination = Path(out)
     if destination.exists():
         raise FileExistsError(destination)
@@ -274,7 +277,7 @@ def verify_run_inputs(cohort, plan, plan_path, plan_sha256):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
-    plan = sub.add_parser('plan', help='Lock the BLCA fold 0 inputs and R/U settings')
+    plan = sub.add_parser('plan', help='Lock the BLCA fold 0 inputs and DAMI-Surv settings')
     plan.add_argument('--manifest', required=True)
     plan.add_argument('--survival-reference', required=True)
     source = plan.add_mutually_exclusive_group(required=True)
@@ -287,10 +290,11 @@ def main():
     plan.add_argument('--routed-epochs', type=int, choices=(30, 40, 50),
                       help='Prespecified continuation epochs (default: 30)')
     plan.add_argument('--out', required=True)
-    run = sub.add_parser('run', help='Warm up or continue the R/U model')
+    run = sub.add_parser('run', help='Warm up or continue DAMI-Surv')
     run.add_argument('--plan', required=True)
     run.add_argument('--plan-sha256', required=True)
-    run.add_argument('--model', choices=MODELS, required=True)
+    run.add_argument('--model', choices=(*MODELS, DAMI_SURV_NAME), required=True,
+                     help=f'{DAMI_SURV_NAME} starts continuation and uses the run ID {ROUTED_ARM}')
     run.add_argument('--out', required=True)
     run.add_argument('--device', default='cpu')
     run.add_argument('--smoke', action='store_true', help='One-epoch engineering check')

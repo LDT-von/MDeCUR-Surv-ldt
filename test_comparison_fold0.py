@@ -21,6 +21,7 @@ from cancer_parity import _json_float, dct_bin_edges
 from cancer_parity_bag import BudgetedPatientBag
 from cancer_rna import transform_rna
 from cancer_stream_data import load_stream_manifest, stream_cohort_fingerprint
+from dense_routed_baseline import DAMISurv, ExplicitAdaptiveDenseDecoupling
 from dense_routed_runner import replay_routed
 
 
@@ -244,10 +245,18 @@ class RoutedFold0Test(unittest.TestCase):
         common = ('run', '--plan', plan, '--plan-sha256', compare.digest(plan), '--device', 'cpu', '--smoke')
         self.cli(standalone, *common, '--model', compare.ROUTED_STAGE0, '--out', stage_dir)
         stage = stage_dir / 'checkpoint.pt'
-        self.cli(standalone, *common, '--model', RU_ARM, '--out', result_dir,
+        self.cli(standalone, *common, '--model', 'DAMI-Surv', '--out', result_dir,
                  '--stage0', stage, '--stage0-sha256', compare.digest(stage))
+        legacy_dir = self.root / 'legacy_ru_aux'
+        self.cli(standalone, *common, '--model', RU_ARM, '--out', legacy_dir,
+                 '--stage0', stage, '--stage0-sha256', compare.digest(stage))
+        self.assertEqual((result_dir / 'val_predictions_last.csv').read_bytes(),
+                         (legacy_dir / 'val_predictions_last.csv').read_bytes())
         warmup = json.loads((stage_dir / 'stage0.json').read_text(encoding='utf-8'))
         result = json.loads((result_dir / 'report.json').read_text(encoding='utf-8'))
+        self.assertIs(ExplicitAdaptiveDenseDecoupling, DAMISurv)
+        self.assertEqual(warmup['method_name'], 'DAMI-Surv')
+        self.assertEqual(result['method_name'], 'DAMI-Surv')
         self.assertEqual(result['model_id'], RU_ARM)
         self.assertEqual(result['last_epoch'], 1)
         self.assertEqual(result['optimizer_steps'], 1)
@@ -270,6 +279,9 @@ class RoutedFold0Test(unittest.TestCase):
 
         checkpoint = torch.load(result_dir / 'checkpoint_last.pt', weights_only=True, map_location='cpu')
         warmup_checkpoint = torch.load(stage, weights_only=True, map_location='cpu')
+        self.assertEqual(checkpoint['method_name'], 'DAMI-Surv')
+        self.assertEqual(warmup_checkpoint['method_name'], 'DAMI-Surv')
+        self.assertEqual(checkpoint['architecture'], 'RoutedDenseSurvival')
         self.assertEqual(checkpoint['arm'], 'ru')
         self.assertTrue(any(not torch.equal(value, warmup_checkpoint['model_state'][name])
                             for name, value in checkpoint['model_state'].items()
@@ -287,6 +299,9 @@ class RoutedFold0Test(unittest.TestCase):
                     for bag in validation_data['bags']]
             val_rna = transform_rna(validation_data['rna'], checkpoint)
             replay = replay_routed(checkpoint, bags, val_rna, torch.device('cpu'))
+            legacy_checkpoint = {key: value for key, value in checkpoint.items() if key != 'method_name'}
+            legacy_replay = replay_routed(legacy_checkpoint, bags, val_rna, torch.device('cpu'))
+            torch.testing.assert_close(legacy_replay['logits'], replay['logits'], rtol=0, atol=0)
             with (result_dir / 'val_predictions_last.csv').open(encoding='utf-8', newline='') as handle:
                 predictions = list(csv.DictReader(handle))
             self.assertEqual([row['patient_id'] for row in predictions], validation_data['ids'])

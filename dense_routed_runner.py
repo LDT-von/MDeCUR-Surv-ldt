@@ -1,4 +1,4 @@
-"""Reference selection and checkpoint replay for the R/U model."""
+"""Reference selection and checkpoint replay for DAMI-Surv."""
 
 import hashlib
 import json
@@ -6,7 +6,7 @@ import json
 import torch
 
 from cancer_parity import dct_risk, discrete_survival
-from dense_routed_baseline import ExplicitAdaptiveDenseDecoupling
+from dense_routed_baseline import DAMISurv
 
 
 def reserve_routed_reference(train, count, minimum, seed):
@@ -52,10 +52,10 @@ def _prediction(views):
 
 
 def replay_routed(checkpoint, bags, normalized, device):
-    """Replay a stage-0 or continued R/U checkpoint using its saved batch shape."""
+    """Replay a stage-0 or continued DAMI-Surv checkpoint using its saved batch shape."""
     if checkpoint.get('arm') != 'ru':
         raise ValueError('Expected an R/U checkpoint')
-    baseline = ExplicitAdaptiveDenseDecoupling(**checkpoint['model_kwargs']).to(device).eval()
+    baseline = DAMISurv(**checkpoint['model_kwargs']).to(device).eval()
     baseline.load_state_dict(checkpoint['model_state'], strict=True)
     views = _encode(baseline, bags, normalized, checkpoint['patch_chunk_size'], checkpoint['encoding_batch_size'])
     return _prediction(views)

@@ -1,6 +1,8 @@
-# 显式自适应稠密解耦自监督网络
+# DAMI-Surv
 
-本项目唯一主模型是 `ExplicitAdaptiveDenseDecoupling`，使用配对的 WSI 病理 patch 与 bulk RNA 预测癌症生存。`routed_stage0` 和 `routed_ru_aux` 分别对应同一模型的预热与续训，`routed_ru_aux` 是主方法的运行编号。按 [BLCA fold 0 运行说明](ROUTED_FOLD0_RUNBOOK.md) 执行。
+**Dense Adaptive Decoupling with Mutual Information–Inspired Self-Supervision for Multimodal Survival Prediction**
+
+主方法 DAMI-Surv 由 [`DAMISurv`](dense_routed_baseline.py) 实现，使用配对的 WSI 病理 patch 与 bulk RNA 预测癌症生存。先用 `--model routed_stage0` 预热，再用 `--model DAMI-Surv` 续训。旧命令 `--model routed_ru_aux` 继续可用，报告中的运行编号仍为 `routed_ru_aux`。按 [BLCA fold 0 运行说明](ROUTED_FOLD0_RUNBOOK.md) 执行。
 
 模型比较同患者 WSI–RNA 配对和训练折错配参照的证据，在患者级和通路级用硬掩码划分共同与私有坐标。推理从参考视图读取这两类特征，输出离散时间危险率和生存曲线。预热与续训均联合优化有结局标签的逐患者生存 NLL 和八项自监督双视图相关约束。每个尺度各有病理模态内、RNA 模态内、跨模态共同坐标对齐、跨模态私有坐标去相关四项。
 

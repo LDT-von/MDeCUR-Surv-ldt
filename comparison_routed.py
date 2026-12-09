@@ -1,4 +1,4 @@
-"""Warmup and continuation for adaptive dual-scale R/U."""
+"""Warmup and continuation for DAMI-Surv."""
 import csv
 import hashlib
 import io
@@ -12,7 +12,7 @@ from cancer_parity import dct_risk, discrete_nll, discrete_survival, parity_metr
 from cancer_parity_audit import audit_parity_metrics
 from cancer_parity_bag import BudgetedPatientBag, patient_batches
 from cancer_rna import fit_rna_scaler, transform_rna
-from dense_routed_baseline import ROUTED_LOSS_WEIGHTS, ExplicitAdaptiveDenseDecoupling, baseline_objective
+from dense_routed_baseline import DAMI_SURV_NAME, ROUTED_LOSS_WEIGHTS, DAMISurv, baseline_objective
 from dense_routed_runner import _encode, _state_digest, replay_routed, reserve_routed_reference
 
 
@@ -147,14 +147,14 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
                         pathway_indices=plan['inputs']['pathway_indices'],
                         bins=settings['n_bins'], hidden=routed['hidden'], local_dim=8, local_common=4,
                         pairing_reference_size=len(donor_ids), path_views=routed['path_views'])
-    replay = dict(**scaler, architecture='RoutedDenseSurvival', model_kwargs=model_kwargs,
+    replay = dict(**scaler, method_name=DAMI_SURV_NAME, architecture='RoutedDenseSurvival', model_kwargs=model_kwargs,
                   encoding_batch_size=size, patch_chunk_size=chunk, num_patches=settings['num_patches'],
                   selection=routed['selection'], bin_edges=plan['inputs']['bin_edges'],
                   alpha_surv=settings['alpha_surv'], endpoint=settings['endpoint'],
                   time_unit=settings['time_unit'],
                   controls=dict(input_control_version=INPUT_CONTROL_VERSION, frozen_modality='none'),
                   loss_version=settings['loss_version'])
-    baseline = ExplicitAdaptiveDenseDecoupling(**model_kwargs).to(device)
+    baseline = DAMISurv(**model_kwargs).to(device)
 
     def validation_metrics(logits):
         return evaluate_logits(logits, labels['val'], reference, edges)
@@ -174,7 +174,7 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
         path = destination / 'checkpoint.pt'
         torch.save(dict(**checkpoint, contract=contract, ru_warmup_validation=metrics), path)
         save_predictions(destination / 'val_predictions_ru_warmup.csv', cohort['val']['ids'], survival)
-        result = dict(**contract, model_id=arm, stage0_sha256=digest(path),
+        result = dict(**contract, method_name=DAMI_SURV_NAME, model_id=arm, stage0_sha256=digest(path),
                       ru_warmup_validation=metrics, ru_warmup_history=history,
                       ru_warmup_parameters=parameters, ru_warmup_updated_parameter_tensors=len(parameters),
                       ru_warmup_updated_scalar_parameters=scalars,
@@ -224,7 +224,7 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
                 torch.save(dict(**checkpoint_at(epoch), validation_point=row), temporary)
                 temporary.replace(path)
         best_c, lowest_nll = max(best_c, c), min(lowest_nll, nll)
-        print(json.dumps(dict(stage='supervised_validation', model=arm, **row)), flush=True)
+        print(json.dumps(dict(stage='supervised_validation', model=arm, method_name=DAMI_SURV_NAME, **row)), flush=True)
 
     train['bags'] = fixed
     history, parameters, scalars = fit_baseline(baseline, continuation, train, settings, likelihood,
@@ -248,7 +248,7 @@ def run_routed(plan, plan_sha, arm, destination, device, runtime, smoke, stage0,
                   loss_version=settings['loss_version'], test_evaluated=False,
                   comparison_models=plan['routed_models'], selection=routed['selection'],
                   epochs_completed=count, last_epoch=count, patients=plan['inputs']['patients'],
-                  events=plan['inputs']['events'], model_id=arm, last_validation=metrics,
+                  events=plan['inputs']['events'], method_name=DAMI_SURV_NAME, model_id=arm, last_validation=metrics,
                   stage0_path=str(stage0), stage0_sha256=stage0_sha, start_ru_state_sha256=baseline_hash,
                   optimizer_steps=sum(map(len, continuation)), training_objective='patientwise NLL + 8 auxiliary losses',
                   gradient_parameter_names=parameters, updated_parameter_tensors=len(parameters),

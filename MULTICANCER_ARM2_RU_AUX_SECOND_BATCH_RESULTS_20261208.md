@@ -1,7 +1,7 @@
-# 第二批多癌种五折主方法结果（`routed_ru_aux`，35 epoch）
+# DAMI-Surv 第二批多癌种五折结果（`routed_ru_aux`，35 epoch）
 
 记录时间：2026-12-08 08:50
-主方法：`routed_ru_aux`（`ExplicitAdaptiveDenseDecoupling`，2 R/U 编码器 + 8 项 stage-0 辅助损失，自适应划分）
+主方法为 **DAMI-Surv**，本报告沿用原运行编号 `routed_ru_aux`（2 R/U 编码器 + 8 项 stage-0 辅助损失，自适应划分）。
 协议：stage-0 预热（5 epoch R/U warmup + 5 epoch teacher）→ 35 epoch 监督续训，选型为**协议预选的末轮**（`preselected_last`）
 源码树：`3530594`（实验分支 `feature/arm2-fixed-decomposition`），队列与监控脚本在 `feature/arm2-remaining-cancers-queue`
 执行环境：`/data1/venv_cu128/bin/python`，PyTorch 2.8.0+cu128，RTX 5090，`PYTHONHASHSEED=0`，CUBLAS_WORKSPACE_CONFIG=:4096:8，确定性算法 strict
