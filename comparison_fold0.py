@@ -24,12 +24,13 @@ from dense_routed_baseline import DAMI_SURV_NAME
 
 MODELS = (ROUTED_STAGE0, ROUTED_ARM)
 PROTOCOL = 'blca_fold0_adaptive_ru_patientwise_v1'
-SETTINGS = dict(fold=0, endpoint='DSS', time_unit='months', seed=3, epochs=30,
+SETTINGS = dict(fold=0, endpoint='DSS', time_unit='months', seed=3, epochs=100,
                 patient_batch_size=20, num_patches=4096, patch_chunk_size=4096,
                 n_bins=4, alpha_surv=.5, lr=5e-4, weight_decay=5e-4,
                 scheduler='none', rna_scale_policy='none', selection='prespecified_last',
                 loss_version=DISCRETE_NLL_VERSION,
                 metric_convention='legacy scoring plus separately labelled finite-edge audit')
+ROUTED_CURVE_EPOCHS = (40, 50)
 SOURCE_MODULES = ('comparison_fold0', 'comparison_routed', 'dense_routed_baseline',
                   'dense_routed_runner', 'dense_routed_layers', 'cancer_parity',
                   'cancer_parity_audit', 'cancer_parity_bag', 'cancer_pathway', 'cancer_rna',
@@ -183,9 +184,12 @@ def make_plan(manifest, survival_reference, reference_run=None, *, genes=None, p
     else:
         raise ValueError('Specify --genes with --pathways, or provide --reference-run')
     settings = dict(SETTINGS)
-    if routed_epochs is not None and routed_epochs != settings['epochs']:
-        if not routed_validation_curves or routed_epochs not in (40, 50):
-            raise ValueError('Extended supervised budgets require a 40- or 50-epoch routed curve plan')
+    if routed_epochs is not None:
+        allowed_epochs = (30, settings['epochs'])
+        if routed_validation_curves:
+            allowed_epochs += ROUTED_CURVE_EPOCHS
+        if routed_epochs not in allowed_epochs:
+            raise ValueError('Use 30 or 100 continuation epochs, or 40 or 50 with --routed-validation-curves')
         settings['epochs'] = routed_epochs
     cohort, _, _, metadata = load_inputs(manifest, survival_reference, **pathway_source)
     try:
@@ -287,8 +291,8 @@ def main():
     plan.add_argument('--routed-validation-curves', action='store_true',
                       help='Record development validation after each continuation epoch')
     plan.add_argument('--routed-ru-only', action='store_true', help=argparse.SUPPRESS)
-    plan.add_argument('--routed-epochs', type=int, choices=(30, 40, 50),
-                      help='Prespecified continuation epochs (default: 30)')
+    plan.add_argument('--routed-epochs', type=int, choices=(30, *ROUTED_CURVE_EPOCHS, SETTINGS['epochs']),
+                      help=f'Prespecified continuation epochs (default: {SETTINGS["epochs"]})')
     plan.add_argument('--out', required=True)
     run = sub.add_parser('run', help='Warm up or continue DAMI-Surv')
     run.add_argument('--plan', required=True)

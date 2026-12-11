@@ -19,7 +19,7 @@ from dense_routed_runner import _encode, _state_digest, replay_routed, reserve_r
 ROUTED_STAGE0 = 'routed_stage0'
 ROUTED_ARM = 'routed_ru_aux'
 INPUT_CONTROL_VERSION = 'parity_input_zero_v1'
-ROUTED_SETTINGS = dict(ru_epochs=5, donors=8, hidden=16, path_views='feature_noise',
+ROUTED_SETTINGS = dict(ru_epochs=100, donors=8, hidden=16, path_views='feature_noise',
                        ru_auxiliary_weights=dict(ROUTED_LOSS_WEIGHTS),
                        selection='prespecified_last',
                        continuation_aux_view_seed='seed * 1000 + ru_warmup_epochs + epoch',

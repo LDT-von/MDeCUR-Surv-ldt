@@ -1,6 +1,6 @@
 # DAMI-Surv 的 BLCA fold 0 运行说明
 
-`--model routed_stage0` 预热 DAMI-Surv 权重，`--model DAMI-Surv` 从该检查点继续训练。两阶段均使用有结局标签的逐患者离散生存 NLL 和八项自监督双视图相关约束。病理双视图由预提取特征扰动生成。主结果取最后一轮开发验证。
+`--model routed_stage0` 默认训练 DAMI-Surv 100 轮并保存检查点，`--model DAMI-Surv` 加载该检查点后默认再训练 100 轮。两阶段均使用有结局标签的逐患者离散生存 NLL 和八项自监督双视图相关约束。病理双视图由预提取特征扰动生成。主结果取最后一轮开发验证。
 
 ## 输入
 
