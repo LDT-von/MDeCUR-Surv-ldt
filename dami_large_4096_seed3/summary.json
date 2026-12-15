@@ -1,0 +1,320 @@
+{
+  "n_patients": 59,
+  "n_events": 19,
+  "n_seeds": 1,
+  "draws": 2000,
+  "seed": 137,
+  "valid_draws": {
+    "c_index": 2000,
+    "nll": 2000
+  },
+  "arms": {
+    "original_D": {
+      "c_index": 0.622286541244573,
+      "nll": 2.5016911001343094,
+      "per_seed": [
+        {
+          "c_index": 0.622286541244573,
+          "nll": 2.5016911001343094
+        }
+      ],
+      "c_index_seed_sd": null,
+      "nll_seed_sd": null
+    },
+    "residual/fixed": {
+      "c_index": 0.5947901591895803,
+      "nll": 0.9614992535813184,
+      "per_seed": [
+        {
+          "c_index": 0.5947901591895803,
+          "nll": 0.9614992535813184
+        }
+      ],
+      "c_index_seed_sd": null,
+      "nll_seed_sd": null
+    },
+    "residual/adaptive": {
+      "c_index": 0.5846599131693199,
+      "nll": 0.9751926562855471,
+      "per_seed": [
+        {
+          "c_index": 0.5846599131693199,
+          "nll": 0.9751926562855471
+        }
+      ],
+      "c_index_seed_sd": null,
+      "nll_seed_sd": null
+    }
+  },
+  "comparisons": [
+    {
+      "reference": "original_D",
+      "candidate": "residual/fixed",
+      "c_index_gain": {
+        "estimate": -0.02749638205499272,
+        "per_seed": [
+          -0.02749638205499272
+        ],
+        "ci95": [
+          -0.16560835735212137,
+          0.12272697111343757
+        ]
+      },
+      "nll_gain": {
+        "estimate": 1.540191846552991,
+        "per_seed": [
+          1.540191846552991
+        ],
+        "ci95": [
+          0.7807315862967702,
+          2.3992186172340397
+        ]
+      }
+    },
+    {
+      "reference": "original_D",
+      "candidate": "residual/adaptive",
+      "c_index_gain": {
+        "estimate": -0.03762662807525319,
+        "per_seed": [
+          -0.03762662807525319
+        ],
+        "ci95": [
+          -0.17133293885781825,
+          0.1225124238056632
+        ]
+      },
+      "nll_gain": {
+        "estimate": 1.5264984438487623,
+        "per_seed": [
+          1.5264984438487623
+        ],
+        "ci95": [
+          0.7499182729006787,
+          2.408109209079458
+        ]
+      }
+    },
+    {
+      "reference": "residual/fixed",
+      "candidate": "residual/adaptive",
+      "c_index_gain": {
+        "estimate": -0.01013024602026047,
+        "per_seed": [
+          -0.01013024602026047
+        ],
+        "ci95": [
+          -0.05698612956341977,
+          0.030612635559583743
+        ]
+      },
+      "nll_gain": {
+        "estimate": -0.013693402704228697,
+        "per_seed": [
+          -0.013693402704228697
+        ],
+        "ci95": [
+          -0.058905781863863846,
+          0.030652613833335784
+        ]
+      }
+    }
+  ],
+  "seeds": [
+    3
+  ],
+  "warmup": 55,
+  "stage2": 55,
+  "patches": 4096,
+  "batch_sizes": [
+    60,
+    60,
+    60,
+    56
+  ],
+  "steps_per_stage": [
+    220,
+    220
+  ],
+  "fit": 236,
+  "mechanism": {
+    "original_D/local": {
+      "estimate": -0.048217190892326234,
+      "per_seed": [
+        -0.048217190892326234
+      ],
+      "ci95": [
+        -0.09633321040121955,
+        -0.012919103621125718
+      ]
+    },
+    "original_D/matched": {
+      "estimate": 0.07627400095404696,
+      "per_seed": [
+        0.07627400095404696
+      ],
+      "ci95": [
+        0.011434096264187817,
+        0.15836030979665144
+      ]
+    },
+    "original_D/versus_noise": {
+      "estimate": -0.03287410745848004,
+      "per_seed": [
+        -0.03287410745848004
+      ],
+      "ci95": [
+        -0.08221896794043473,
+        0.007082160950025996
+      ]
+    },
+    "original_D/versus_nonlinear": {
+      "estimate": 0.007712923329411649,
+      "per_seed": [
+        0.007712923329411649
+      ],
+      "ci95": [
+        -0.07100645032805601,
+        0.0966536617274489
+      ]
+    },
+    "residual/local": {
+      "estimate": -0.02709060785865762,
+      "per_seed": [
+        -0.02709060785865762
+      ],
+      "ci95": [
+        -0.08208915366656831,
+        0.015149443316305099
+      ]
+    },
+    "residual/matched": {
+      "estimate": 0.21688034324766917,
+      "per_seed": [
+        0.21688034324766917
+      ],
+      "ci95": [
+        0.12531645980921485,
+        0.3097470085223711
+      ]
+    },
+    "residual/versus_noise": {
+      "estimate": -0.01240499845129351,
+      "per_seed": [
+        -0.01240499845129351
+      ],
+      "ci95": [
+        -0.0673055642448033,
+        0.033090334047549574
+      ]
+    },
+    "residual/versus_nonlinear": {
+      "estimate": 0.0201915471033267,
+      "per_seed": [
+        0.0201915471033267
+      ],
+      "ci95": [
+        -0.048460860997265674,
+        0.0788474037350424
+      ]
+    },
+    "residual/fixed/excess_global_path": {
+      "estimate": 0.0,
+      "per_seed": [
+        0.0
+      ],
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "residual/fixed/excess_global_rna": {
+      "estimate": 0.0,
+      "per_seed": [
+        0.0
+      ],
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "residual/fixed/excess_dense_path": {
+      "estimate": 0.0,
+      "per_seed": [
+        0.0
+      ],
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "residual/fixed/excess_dense_rna": {
+      "estimate": 0.0,
+      "per_seed": [
+        0.0
+      ],
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "residual/adaptive/excess_global_path": {
+      "estimate": 0.0010531921806051763,
+      "per_seed": [
+        0.0010531921806051763
+      ],
+      "ci95": [
+        -0.003123450846289099,
+        0.005402347253086379
+      ]
+    },
+    "residual/adaptive/excess_global_rna": {
+      "estimate": 0.007584753944814107,
+      "per_seed": [
+        0.007584753944814107
+      ],
+      "ci95": [
+        0.004474435374808207,
+        0.010927895769406932
+      ]
+    },
+    "residual/adaptive/excess_dense_path": {
+      "estimate": -2.2681419951056624e-05,
+      "per_seed": [
+        -2.2681419951056624e-05
+      ],
+      "ci95": [
+        -8.871908019709067e-05,
+        2.4077451118501522e-05
+      ]
+    },
+    "residual/adaptive/excess_dense_rna": {
+      "estimate": -4.9680699773207837e-05,
+      "per_seed": [
+        -4.9680699773207837e-05
+      ],
+      "ci95": [
+        -0.0001258843310350039,
+        1.0342844052714286e-05
+      ]
+    }
+  },
+  "effective_patch_quantiles": {
+    "fit": [
+      830.0,
+      4096.0,
+      4096.0,
+      4096.0,
+      4096.0
+    ],
+    "inner": [
+      2584.0,
+      4096.0,
+      4096.0,
+      4096.0,
+      4096.0
+    ]
+  },
+  "gains": "C candidate-reference, NLL reference-candidate. Exploratory inner only.",
+  "large_plan_sha256": "ba0c2365362b3781caadc01f753a15a14e1f4b873ba00989546df537d2e71716"
+}
