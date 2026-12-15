@@ -7,13 +7,15 @@
 ## 启动
 
 使用原实验的 DATA 和 PLAN，OUT 必须是新目录。日志放在 OUT 外面。
-建议先运行 python -m pytest -q test_dami_large.py。只使用合成测试数据。
+建议先运行 CUDA_VISIBLE_DEVICES='' python -m pytest -q test_dami_large.py test_dami_gpu_idle.py。只使用合成测试数据。
 
 ```bash
 set -eu
 : "${DATA:?original --data}" "${PLAN:?original --screen-plan}" "${OUT:?fresh output}"
 python -u run_dami_large.py --data "$DATA" --screen-plan "$PLAN" --out "$OUT" --device cuda:0
 ```
+
+Linux 上首次启动和 --resume 都按 CUDA 逻辑编号解析 GPU UUID。每 30 秒检查一次 nvidia-smi，连续三次无进程、利用率为 0%、显存占用不超过 32 MiB 才启动。查询异常重新等待，无法解析设备时退出。等待无超时，不终止其他进程。请只启动一个实例，空闲检查不能独占设备。三种子旧计划不可续接。
 
 中断后保持原工作目录、代码、环境、参数和输出目录不变，在命令末尾加 --resume。
 只使用本次作业自己生成的断点。训练计划写入前中断则重新执行首次启动命令。
@@ -25,7 +27,7 @@ python -u run_dami_large.py --data "$DATA" --screen-plan "$PLAN" --out "$OUT" --
 
 - 固定每人最多 4096 个 patch，预取至主机内存。特征矩阵本身约需 295 × 4096 × 特征维数 × 4 字节，另留数据加载和临时张量空间。
 - 使用训练患者执行一次可丢弃的预热更新。若 CUDA OOM，先保留 60 人并启用非重入激活检查点，仍不足再二分查找可行上限。该上限是试跑估计，正式训练若再遇 OOM 不静默改变批次。所有对照使用相同分批，不累积梯度。
-- 每阶段 55 轮，种子 3、17、42。默认每轮 60/60/60/56 人。原 D 继续端到端优化，另两组共享残差监督的冻结编码器和相同批次顺序。训练编码器使用参考视图监督与 A/B 双视图八项约束，预测只用参考视图。
-- large_plan.json 记录代码指纹、设备、试跑和批次。summary.json 包含有效 patch 数的最小值、四分位数和最大值，三组终点评分、样本标准差、患者配对 bootstrap 区间和机制诊断。C 增益为候选减参照，NLL 增益为参照减候选。两种正值都表示改善。
+- 每阶段 55 轮，只用种子 3。默认每轮 60/60/60/56 人。原 D 继续端到端优化，另两组共享残差监督的冻结编码器和相同批次顺序。训练编码器使用参考视图监督与 A/B 双视图八项约束，预测只用参考视图。
+- large_plan.json 记录代码指纹、设备、试跑和批次。summary.json 包含有效 patch 数的最小值、四分位数和最大值，三组终点评分、跨种子标准差留空、患者配对 bootstrap 区间和机制诊断。C 增益为候选减参照，NLL 增益为参照减候选。两种正值都表示改善。
 - 每个子目录 epochs.json 存各轮损失分量、相关约束、支持数、梯度、耗时与 CUDA 峰值。aggregate.json 含表达诊断，残差分支还含各头 NLL 曲线与门统计。稠密全私有的单位为患者与通路的组合。GPU 利用率用独立 nvidia-smi 采样，绑定实际物理卡。
 - 只分享聚合统计。所有 .pt（包括 completed.pt 中的逐患者缓存）、原始输入、明细和标识均留在服务器。

@@ -17,6 +17,7 @@ import numpy as np
 import torch
 from torch.utils.checkpoint import checkpoint as recompute
 
+from dami_gpu_idle import wait_idle
 from run_dami_conditional import (
     PathwaySurvival, ResidualWarmup, StageReference, _save_replay, apply_route,
     channels, checked, checkpoint, compare, crossfit, explain, extract, fit_head,
@@ -26,7 +27,7 @@ from run_dami_conditional import (
 
 SOURCE = "b39d2e3613fc92d5c6373886f909ec2a2667496c3f659a8df5f2b83e3f190908"
 MODES = ("fixed", "adaptive")
-SEEDS = (3, 17, 42)
+SEEDS = (3,)
 
 
 def digest(path):
@@ -279,6 +280,7 @@ def main(argv=None):
     torch.use_deterministic_algorithms(True)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
+    wait_idle(args.device)
     torch.cuda.set_device(args.device)
     config = SimpleNamespace(device=args.device, split_seed=137, inner_fraction=.2, input_plan=None,
                              manifest=args.data/"manifest.csv", genes=args.data/"genes.txt",

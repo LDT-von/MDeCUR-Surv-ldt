@@ -28,8 +28,10 @@ def test_resume_and_three_arms(tmp_path, monkeypatch, ck):
         out = tmp_path/"large"
         out.mkdir()
         def run():
-            return large.run(inp, out, 32, ck, seeds=(3,), w=2, s=2)
+            return large.run(inp, out, 32, ck, w=2, s=2)
         reference = run()
+        assert reference["seeds"] == [3]
+        assert reference["arms"]["original_D"]["c_index_seed_sd"] is None
         assert list(reference["arms"]) == ["original_D","residual/fixed","residual/adaptive"]
         assert len(reference["comparisons"]) == 3
         assert reference["steps_per_stage"] == [2,2]
